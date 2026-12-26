@@ -1,5 +1,6 @@
 // Synthetic stdin only. Exercise the actual CLI and check its complete output.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -63,6 +64,18 @@ const input = [
    {...issue(16, trial), user: {id: 16, login: 'robot[bot]', type: 'User'}},
    {...issue(17, trial), user: null}, issue('private-number', trial), null, false],
 ];
+// Detect label drift in these two templates before it hides incoming reports.
+for (const [template, sample] of [['trial',trial], ['integration',integration]]) {
+  const source = readFileSync(new URL('../../.github/ISSUE_TEMPLATE/' + template + '.yml',
+    import.meta.url), 'utf8');
+  const labels = Array.from(source.matchAll(/^ +label: "(.+)"$/gm), m => m[1]);
+  assert.deepEqual(labels, Array.from(sample.matchAll(/^### (.+)$/gm), m => m[1]));
+  const choices = source.split('options:')[1].split('validations:')[0];
+  const declared = Array.from(choices.matchAll(/^ +- "(.+)"$/gm), m => m[1]);
+  assert.ok(declared.length >= 3);
+  for (const answer of declared)
+    assert.ok(input.flat().some(row => row?.body?.includes(answer)), answer);
+}
 const result = run(JSON.stringify(input));
 assert.equal(result.status, 0);
 assert.equal(result.stderr, '');
