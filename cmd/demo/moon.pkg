@@ -1,0 +1,6 @@
+import {
+  "bobaoxu2001/moon-settle" @settle,
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")
