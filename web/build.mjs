@@ -23,5 +23,7 @@ assert.equal(result.plans[0][0].amount, '90');
 assert.deepEqual(result.plans[0][0].credits, ['C0','C1']);
 assert.ok(JSON.parse(settle('{}')).error);
 mkdirSync('dist', {recursive:true});
-writeFileSync('dist/moon-settle.html', template.replace(marker, () => bundle));
+const license = readFileSync('LICENSE', 'utf8');
+const notice = '<!-- MoonBit core, Copyright 2025 International Digital Economy Academy.\n' + license + '\n-->';
+writeFileSync('dist/moon-settle.html', template.replace(marker, () => bundle) + '\n' + notice);
 console.log('Verified engine and wrote dist/moon-settle.html');
