@@ -71,3 +71,18 @@ test "equal totals with incompatible per-amount dates give the conflicting IDs" 
   assert_true(r.diagnosis.code == "conflict" && r.diagnosis.batches == ["b"])
   assert_true(report_for(left, right, policy).diagnosis.code == "window")
 }
+
+///|
+test "budget exhaustion before a sorted decision never emits an incomplete plan" {
+  let l = [batch("a", 10L), batch("b", 10L)]
+  let r = [credit("x", 10L), credit("y", 10L)]
+  for budget in 1..<=4 {
+    let result = report_for(l, r, { ..policy, budget, })
+    assert_true(
+      result.status == Limit &&
+      result.plans.is_empty() &&
+      result.steps == budget,
+    )
+  }
+  assert_true(report_for(l, r, { ..policy, budget: 5, }).status == Ambiguous)
+}

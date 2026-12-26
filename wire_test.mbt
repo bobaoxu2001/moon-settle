@@ -85,3 +85,9 @@ test "reopening a report ignores forged results and enforces the input contract"
     assert_true(@moon-settle.read_request(bad).contains("\"error\""))
   }
 }
+
+///|
+test "the larger evidence file allowance does not apply to bare requests" {
+  let raw = " ".repeat(524289) + "{}"
+  assert_true(@moon-settle.read_request(raw).contains("request too large"))
+}
