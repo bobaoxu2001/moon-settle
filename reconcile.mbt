@@ -61,6 +61,9 @@ fn solve(
   if timing_failure(rows, split, left, right, policy.window) is Some(issue) {
     return (Impossible, [], issue)
   }
+  if ordered_pairs(rows, split, policy, fuel) is Some(answer) {
+    return answer
+  }
   guard candidates(rows, split, left, right, policy, fuel) is Some(groups) else {
     return (Limit, [], reason("budget"))
   }
