@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn reconcile(Array[Batch], Array[Credit], Policy) -> Result[Array[Report], String]
+
 pub fn validate(Array[Batch], Array[Credit], Policy) -> Result[Unit, String]
 
 // Errors
@@ -34,10 +36,37 @@ pub(all) struct Credit {
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Group {
+  batches : Array[String]
+  credits : Array[String]
+  amount : Int64
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Policy {
   window : Int32
   max_parts : Int32
   budget : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Report {
+  account : String
+  currency : String
+  expected : Int64
+  received : Int64
+  delta : Int64
+  steps : Int32
+  status : Status
+  plans : Array[Array[Group]]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Status {
+  Unique
+  Ambiguous
+  Impossible
+  Limit
 }
 
 // Type aliases
