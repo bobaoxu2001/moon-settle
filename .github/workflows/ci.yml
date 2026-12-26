@@ -27,7 +27,23 @@ jobs:
       - run: node web/build.mjs
       - name: Compare decisions and verify every benchmark assignment
         run: node bench/compare.mjs --check
-      - run: moon package --list
+      - name: Test the packaged module and public example in isolation
+        run: |
+          moon package --list
+          consumer=$(mktemp -d)
+          unzip -q _build/publish/*.zip -d "$consumer"
+          cd "$consumer"
+          test ! -d bench
+          test ! -d dist
+          mkdir cmd/readme
+          grep -v 'moonbitlang/core/env' cmd/demo/moon.pkg > cmd/readme/moon.pkg
+          awk '/^```mbt/{inside=1; next} /^```/{inside=0} inside==1{print}' README.md > cmd/readme/main.mbt
+          moon run cmd/readme | grep -Fx 'true'
+      - name: Compare with a second solver on 200 seeded ledgers
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oracle"
+          "$RUNNER_TEMP/oracle/bin/python" -m pip install --only-binary=:all: numpy==2.4.6 scipy==1.17.1
+          "$RUNNER_TEMP/oracle/bin/python" bench/reference/check.py
       - uses: actions/upload-artifact@v4
         with:
           name: moon-settle-offline

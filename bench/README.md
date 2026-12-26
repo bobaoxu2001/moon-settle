@@ -39,3 +39,5 @@ node --input-type=module -e "import {cases} from './bench/fixtures.mjs'; console
 ```
 
 The exported fixture allows two-piece merges and splits. On day 14, two 10-unit batches and three 30-unit batches face five 10-unit credits and two 30-unit credits. The totals are both 110. A 30 would need three tens to split, exceeding the cap. An isolated 5-unit pair on day 15 lowers the global minimum while preserving the conflict.
+
+For a separate model and generated inputs, see the [HiGHS check](reference/README.md).
