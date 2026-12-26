@@ -1,0 +1,13 @@
+.DS_Store
+_build/
+target/
+target
+.mooncakes/
+.moonagent/
+.env*
+*.local
+dist/
+# Local toolchain guidance from moon new
+/AGENTS.md
+# Benchmarks also need the baseline Git tag and optional Python tools.
+/bench/
