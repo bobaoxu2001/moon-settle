@@ -1,0 +1,110 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MoonSettle · 模拟意见与复测</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f3;color:#153638;font:15px/1.65 system-ui,"PingFang SC",sans-serif}
+header{background:#103637;color:white;padding:32px 0 26px}
+main,.top{max-width:1140px;width:94%;margin:auto}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,3vw,34px);margin:6px 0}
+h2{font-size:19px}h3{font-size:15px}
+.top p{color:#d4eee6}
+.brand{color:#9ce6cb;font-weight:640;letter-spacing:.06em}
+#bars{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 12px}
+.box,details,.controls{background:white;border:1px solid #d5e4dc;border-radius:13px;padding:16px}
+strong{font-size:23px;color:#07624e;font-variant-numeric:tabular-nums}
+small,.note{font-size:13px;color:#49656a}
+.bar{height:7px;border-radius:10px;overflow:hidden;background:#d4eee5;margin:9px 0}
+.bar i{display:block;height:100%;background:#c7862e}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:20px 0 12px}
+label{display:grid;gap:4px;font-size:13px;font-weight:620}
+label:last-child{flex:1;min-width:min(100%,214px)}
+input,select,button{background:white;color:inherit;min-width:0;border:1px solid #bacfc7;border-radius:7px;padding:9px;font:14px system-ui}
+button,summary,select{cursor:pointer}
+:focus-visible{outline:3px solid #b97a27;outline-offset:3px}
+button:disabled{opacity:.4;cursor:default}
+summary{display:grid;grid-template-columns:68px 1fr auto;gap:14px;align-items:center;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary small{display:block}
+summary b{font-family:ui-monospace,monospace;color:#046851}
+em{font-size:13px;font-style:normal;color:#00624c;background:#e1f4eb;padding:2px 9px;border-radius:6px}
+em.warn{background:#fff0da;color:#8a5104}
+details{margin:9px 0;overflow-wrap:anywhere}
+details[open]{border-color:#69a591}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.compare div{padding:14px;border-radius:10px;background:#f1f7f4;min-width:0}
+.compare .before{background:#fff7ea}
+.compare p{margin-top:8px;font-weight:560}
+ol{margin:10px 0 0;padding-left:21px;font-size:13px;color:#365558}li{margin:4px 0}
+nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+footer{margin:25px 0 40px}
+@media(max-width:790px){#bars{grid-template-columns:1fr 1fr}.compare{grid-template-columns:1fr}summary{grid-template-columns:1fr auto;gap:5px}summary span{grid-row:2;grid-column:1/-1}.box,details,.controls{padding:11px}label{flex:auto}}
+</style></head><body>
+<header><div class="top"><div class="brand">MoonSettle　/　合成任务回放</div>
+<h1>模拟试用意见与复测</h1><p id="intro"></p></div></header>
+<main>
+<div id="bars"></div>
+<p class="note">橙色表示旧版需要额外操作的任务占该组任务的比例。每项任务权重相同，任务由开发者设计，不能推断人群分布、满意度或产品采用率。</p>
+<div class="controls">
+<label>范围<select id="area"><option value="">全部入口</option></select></label>
+<label>筛选<select id="status">
+<option value="friction">旧版有操作障碍</option><option value="all">全部任务</option><option value="pending">新版待改进</option><option value="kept">两版均顺畅</option>
+</select></label>
+<label>原始意见主题<select id="topic"><option value="">全部主题</option></select></label>
+<label>搜索任务与意见<input type="search" id="search" placeholder="例如 W001、重复编号、凭证、CSV"></label>
+</div>
+<nav><h2 id="paging" aria-live="polite"></h2><div><button id="prev">上一页</button> <button id="next">下一页</button></div></nav>
+<section id="items"></section>
+<footer class="note">所有任务均使用合成数据。记录由本地规则根据观察生成。一个改动可能同时解决多个任务的问题。各组记录粒度不同。点击任务可核对改动前后的操作记录。此文件无需联网。</footer>
+</main>
+<script>
+const report=/*__REPORT__*/;
+const rows=report.rows, $=id=>document.getElementById(id);
+const names={W:'离线编辑',T:'在线试用',C:'命令行',D:'开发接入'};
+const states={ok:'顺畅',friction:'需额外操作',blocked:'未完成'};
+const labels={'field-location':'标出错误字段','csv-line':'CSV 中文行号','delete-undo':'撤销误删','pair-frequency':'逐笔出现次数','plan-total':'完整配法总数','resume-link':'链接恢复现场','plan-memory':'保留所选方案','example-partitions':'多分区示例','example-csv':'两表导入示例','example-focus':'指定反例示例','example-replay':'存档复算示例','error-code':'输入错误码','json-row':'JSON 字段定位','csv-row':'CSV 字段定位','csv-layout':'CSV 格式','json-structure':'JSON 结构','policy-range':'参数范围','invocation':'命令用法','summary-json':'脱敏计数'};
+const el=(tag,text,cls)=>{const n=document.createElement(tag); if(text!==undefined)n.textContent=text; if(cls)n.className=cls; return n};
+const oldIssues=r=>r.old.status==='friction';
+const n=rows.filter(oldIssues).length;
+$('intro').textContent='v'+report.before+' → v'+report.after+'　·　'+rows.length.toLocaleString('en-US')+' 个规则型任务，0 位真人参与。旧版 '+n+' 项需额外操作，涉及 '+new Set(rows.filter(oldIssues).map(r=>r.old.topic)).size+' 类意见。新版 '+rows.filter(r=>r.now.status==='ok').length+' 项符合预设目标。';
+for(const [key,name] of Object.entries(names)){
+  const slice=rows.filter(r=>r.id[0]===key),old=slice.filter(oldIssues).length,now=slice.filter(r=>r.now.status!=='ok').length;
+  const b=el('div',undefined,'box'),bar=el('div',undefined,'bar'),part=el('i');
+  part.style.width=100*old/slice.length+'%'; bar.append(part);
+  b.append(el('h3',name+' · '+slice.length+' 项'),el('strong',old+' → '+now),bar,el('small','需额外操作或未完成'));
+  $('bars').append(b);$('area').add(new Option(name,key));
+}
+for(const [topic,label] of Object.entries(labels)){
+  const qty=rows.filter(r=>r.old.topic===topic&&oldIssues(r)).length;
+  $('topic').add(new Option(label+' · '+qty,topic));
+}
+let page=0;
+const size=15;
+function draw(){
+  const find=$('search').value.trim().toLowerCase(),mode=$('status').value;
+  const matches=rows.filter(r=>(!$('area').value||r.id.startsWith($('area').value))&&
+    (!$('topic').value||r.old.topic===$('topic').value)&&
+    (mode==='all'||mode==='friction'&&oldIssues(r)||mode==='pending'&&r.now.status!=='ok'||
+      mode==='kept'&&r.old.status==='ok'&&r.now.status==='ok')&&
+    (!find||[r.id,r.profile,r.goal,r.old.advice,r.now.advice,...r.old.steps,...r.now.steps].join(' ').toLowerCase().includes(find)));
+  const start=page*size;
+  $('prev').disabled=!page;$('next').disabled=start+size>=matches.length;
+  $('paging').textContent=matches.length?'第 '+(start+1)+'–'+Math.min(start+size,matches.length)+' 项，共 '+matches.length+' 项':'没有匹配的任务';
+  $('items').replaceChildren();
+  for(const r of matches.slice(start,start+size)){
+    const d=el('details'),s=el('summary'),t=el('span',r.goal),body=el('div',undefined,'compare');
+    t.append(el('small',r.profile+' · '+(labels[r.old.topic]||names[r.id[0]])));
+    s.append(el('b',r.id),t,el('em',r.now.status!=='ok'?'待改进':r.old.status==='ok'?'保留':'已改善',r.now.status!=='ok'?'warn':''));
+    for(const [name,item,cls] of [[report.before,r.old,'before'],[report.after,r.now,'after']]){
+      const panel=el('div',undefined,cls),list=el('ol');
+      for(const text of item.steps)list.append(el('li',text));
+      panel.append(el('h3','v'+name+' · '+states[item.status]),el('p',item.advice),list);body.append(panel);
+    }
+    d.append(s,body);d.open=$('items').childElementCount===0;$('items').append(d);
+  }
+}
+for(const box of document.querySelectorAll('select,input'))box.oninput=()=>{page=0;draw()};
+$('prev').onclick=()=>{page--;draw()};$('next').onclick=()=>{page++;draw()};draw();
+</script></body></html>

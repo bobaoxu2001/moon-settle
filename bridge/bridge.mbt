@@ -31,3 +31,10 @@ pub fn read_csv(
 pub fn illustrate(raw : String, batch : String) -> String {
   @engine.reconcile_json(raw, focus=batch)
 }
+
+///|
+/// Count all eligible assignments for a small one-to-one ledger.
+#export_name("pairCounts")
+pub fn pair_counts(raw : String) -> String {
+  @engine.pair_counts_json(raw)
+}

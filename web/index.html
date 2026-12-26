@@ -71,6 +71,11 @@
     td input {padding:6px 4px; font-size:13px; background:transparent; border-color:transparent}
     td input:hover {border-color:#a5c9c1}
     td input:focus {background:#f0fcfa}
+    input[aria-invalid="true"] {border:1px solid #ba493c; background:#fff2ef; scroll-margin:50px}
+    input[aria-invalid="true"]:focus {outline-color:#a13929}
+    .deleted {margin-top:8px; padding:8px 10px; border-radius:7px; background:#ebf8f3; color:var(--green); font-size:13px; overflow-wrap:anywhere}
+    .deleted button {margin-left:8px; padding:3px 8px; font-weight:620}
+    #field-error {margin:8px 0}
     .num {text-align:right}
     .net {color:var(--green); font:600 13px var(--mono); overflow-wrap:anywhere; padding-right:8px}
     tr.review {background:var(--cream)}
@@ -84,6 +89,16 @@
     .primary {padding:9px 24px; font-size:15px}
     .jump {margin:8px 0 0; padding:5px 10px; color:var(--green); border-color:#bee0d8; background:#effbf8; font-size:13px}
     .report {margin-top:15px; border-top:1px solid var(--edge); padding-top:14px; overflow-wrap:anywhere}
+    .counts {margin:12px 0;padding:10px 12px;background:#f4faf8;border-radius:8px}
+    .counts summary {font-size:14px;color:var(--green);font-weight:600;cursor:pointer}
+    .counts table {table-layout:auto;white-space:nowrap;width:max-content;min-width:100%}
+    .counts th,.counts td {text-align:right;padding:5px 8px;width:auto;font:13px var(--mono)}
+    .counts th {font-weight:600;max-width:28ch;white-space:normal;overflow-wrap:anywhere}
+    .counts th:first-child {text-align:left;left:0;z-index:2}
+    .counts tbody th {top:auto;z-index:1}
+    .counts td {color:var(--muted)}
+    .counts td.some {background:var(--cream);color:var(--amber)}
+    .counts td.all {background:var(--light);color:var(--green);font-weight:700}
     .report h3 {min-width:0; font:620 15px var(--mono); unicode-bidi:isolate}
     .badge {background:#ddf6ec; color:#04654f; padding:3px 10px; font-size:13px; font-weight:680; border-radius:16px}
     .ambiguous,.limit {background:var(--cream); color:var(--amber)}
@@ -244,11 +259,13 @@
         <div class="editor">
           <div class="heading"><h3>结算批次</h3><button id="add-batch" class="subtle">＋ 添加批次</button></div>
           <div class="scroll"><table id="batches" aria-label="结算批次"></table></div>
+          <div id="deleted-batches" class="deleted" role="status" hidden></div>
           <p class="note">净额 = 毛额 − 退款 − 手续费。金额使用最小货币单位，人民币以分计。</p>
         </div>
         <div class="editor">
           <div class="heading"><h3>银行入账</h3><button id="add-credit" class="subtle">＋ 添加入账</button></div>
           <div class="scroll"><table id="credits" aria-label="银行入账"></table></div>
+          <div id="deleted-credits" class="deleted" role="status" hidden></div>
           <p class="note">从同一基准日 0 开始计天。入账日须在结算日当天或之后，间隔不得超过到账窗口。</p>
         </div>
         <div class="settings">
@@ -388,6 +405,7 @@
       let current = 0, imported = null, dirty = false, evidence = null;
       let revision = 0;
       let links = [], history = [];
+      let lastEditedId = null;
       const bindings = new WeakMap();
       const pickBatch = el("proof-batch"), pickCredit = el("proof-credit");
       function proofNotice(message) {
@@ -437,6 +455,7 @@
         });
       }
       function replaceRules(next, undo = false) {
+        forgetRemoval();
         if (!undo) {
           history.push(links);
           if (history.length > 256) history.shift();
@@ -508,12 +527,55 @@
         document.querySelectorAll("tr.review").forEach(r => r.classList.remove("review"));
       }
       function changed() {
+        forgetRemoval();
+        clearFieldError();
         feedback("");
         revision++;
         if (dirty) return;
         dirty = true;
         clearReport();
         el("reports").append(make("p", "输入已修改，请重新运行核对。", "message"));
+      }
+      // Retain just the last removed DOM row, including unsaved values.
+      // Any new edit or rule change invalidates this one-step restoration.
+      function forgetRemoval() {
+        for (const kind of Object.keys(columns)) {
+          const banner = el("deleted-" + kind);
+          if (!banner.hidden) {
+            banner.hidden = true;
+            banner.replaceChildren();
+          }
+        }
+      }
+      function removeRow(kind, row, button) {
+        const parent = row.parentElement;
+        const after = row.nextElementSibling;
+        const bound = bindings.get(row);
+        const oldLinks = links;
+        const oldHistory = history;
+        const oldNotice = el("proof-notice").textContent;
+        const name = kind === "batches" ? "批次" : "入账";
+        const id = row.querySelector("input").value || "第 " + (row.sectionRowIndex + 1) + " 行";
+        invalidateRow(row,kind);
+        row.remove();
+        changed();
+        const banner = el("deleted-" + kind);
+        const undo = make("button","撤销删除");
+        const count = oldLinks.length - links.length;
+        banner.append("已删除" + name + " ",make("bdi",id),
+          (count ? " 及 " + count + " 条凭证规则" : "") + "。下次编辑前可恢复。",undo);
+        banner.hidden = false;
+        undo.onclick = () => {
+          parent.insertBefore(row,after);
+          if (bound !== undefined) bindings.set(row,bound);
+          links = oldLinks;
+          history = oldHistory;
+          proofNotice(oldNotice);
+          renderRules();
+          changed();
+          button.focus();
+        };
+        undo.focus();
       }
       function addRow(kind, item) {
         const row = el(kind).tBodies[0].insertRow();
@@ -528,7 +590,10 @@
             field.inputMode = "numeric";
             field.className = "num";
           } else {
-            field.addEventListener("input", () => invalidateRow(row,kind));
+            field.addEventListener("input", () => {
+              if (key === "id") lastEditedId = field;
+              invalidateRow(row,kind);
+            });
           }
           row.insertCell().append(field);
         }
@@ -545,7 +610,7 @@
         }
         const remove = make("button", "×", "remove");
         remove.setAttribute("aria-label", "删除此行");
-        remove.onclick = () => { invalidateRow(row,kind); row.remove(); changed(); };
+        remove.onclick = () => removeRow(kind,row,remove);
         row.insertCell().append(remove);
         return row;
       }
@@ -573,13 +638,13 @@
         }
         return Number(raw);
       }
+      const policyLimits = {window:[0,365], max_parts:[1,6], budget:[1,200000]};
       function readPolicy() {
         // Reject out-of-range numbers before a JS-to-Int32 conversion could wrap.
         const policy = {};
-        const limits = {window:[0,365], max_parts:[1,6], budget:[1,200000]};
         for (const key of settings) {
           const value = numberValue(el(key).value.trim(), labels[key]);
-          const [lo,hi] = limits[key];
+          const [lo,hi] = policyLimits[key];
           if (value < lo || value > hi) throw new Error(labels[key] + "应为 " + lo + "–" + hi + " 的整数。");
           policy[key] = value;
         }
@@ -790,6 +855,39 @@
         if (counts.unknown) section.append(make("p","步数不足，未证实的组仍需复核。可提高搜索步数上限再试。","note"));
         return section;
       }
+      function countsView(source, input, links) {
+        // Count in the same account/currency scope as this report. The main
+        // solver's budget, classifications and saved evidence remain untouched.
+        const batches = [...source.batches.values()], credits = [...source.credits.values()];
+        const result = JSON.parse(pairCounts(JSON.stringify({...input,batches,credits,links})));
+        const {total,by_pair} = result;
+        if (!total || total === "0") throw new Error("完整方案与一对一计数不一致，请复核。");
+        const panel = make("details", undefined, "counts");
+        panel.append(make("summary","全部 " + format(total) + " 种一对一配法 · 查看逐笔次数"));
+        const scroll = make("div", undefined, "scroll");
+        scroll.tabIndex = 0;
+        scroll.setAttribute("role","region");
+        scroll.setAttribute("aria-label","配对次数表，可横向滚动");
+        const table = make("table");
+        const head = table.createTHead().insertRow();
+        for (const label of ["批次 / 入账", ...credits.map(c => c.id)]) {
+          const th = make("th",label);
+          th.scope = "col";
+          head.append(th);
+        }
+        const body = table.createTBody();
+        by_pair.forEach((values,i) => {
+          const tr = body.insertRow(), th = make("th",batches[i].id);
+          th.scope = "row";
+          tr.append(th);
+          for (const value of values) tr.append(make("td",format(value),
+            value === total ? "all" : value === "0" ? "" : "some"));
+        });
+        scroll.append(table);
+        panel.append(scroll,make("p","每格表示此配对出现在多少种完整方案中。0 表示不可能，" +
+          format(total) + " 表示固定。仅计算本账户、本币种与当前规则，次数不代表实际付款概率。","note"));
+        return panel;
+      }
       function showReport(report, input) {
         const card = make("article", undefined, "report");
         const header = make("div", undefined, "heading");
@@ -822,6 +920,10 @@
         card.append(totals, diagnose(report,diagnosis,source,input.window));
         const fixed = report.status === "ambiguous" ? {batches:new Set(),credits:new Set()} : null;
         if (fixed) card.append(stabilityView(report,review,fixed,input));
+        if (input.max_parts === 1 && source.batches.size <= 16 &&
+            source.credits.size <= 16 && report.plans.length) {
+          card.append(countsView(source,input,facts));
+        }
         if (facts.length || report.status === "ambiguous") {
           const jump = make("button",facts.length ? "复查凭证规则 ↑" : "按凭证确认或排除关联 ↑","jump");
           jump.onclick = () => {
@@ -836,7 +938,70 @@
         card.append(make("div", "搜索 " + format(report.steps) + " 步" + audit + " · D 表示天数 · 金额为最小货币单位", "steps"));
         el("reports").append(card);
       }
+      function clearFieldError() {
+        const target = document.querySelector('input[aria-invalid="true"]');
+        if (target) {
+          target.removeAttribute("aria-invalid");
+          target.removeAttribute("aria-describedby");
+        }
+        el("field-error")?.remove();
+      }
+      // Only locate a field after the request failed. These hints never
+      // substitute for validating the complete request in MoonBit.
+      function locateFieldError() {
+        for (const [kind,keys] of Object.entries(columns)) {
+          const ids = new Map();
+          const side = kind === "batches" ? "结算批次" : "银行入账";
+          for (const row of el(kind).tBodies[0].rows) {
+            const index = row.sectionRowIndex + 1;
+            const fields = row.querySelectorAll("input");
+            const issue = (key,detail) => ({
+              field:fields[keys.indexOf(key)],
+              text:side + "第 " + index + " 行的" + labels[key] + detail
+            });
+            for (const [i,key] of keys.entries()) {
+              const value = fields[i].value;
+              if (!value) return issue(key,"不能为空。");
+              if (key === "id" || key === "account") {
+                if (value.length > 128) return issue(key,"超过 128 个 UTF-16 编码单元，请缩短。");
+                if (value.trim() !== value) return issue(key,"含首尾空格，请移除。");
+                if (/[\x00-\x1f\x7f-\x9f\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u.test(value))
+                  return issue(key,"含控制字符或隐形格式符，请重新输入。");
+                if (key === "id") {
+                  const previous = ids.get(value);
+                  if (previous) {
+                    // Prefer the edited cell even when it precedes the old ID.
+                    if (previous.field === lastEditedId) return {
+                      field:lastEditedId,
+                      text:side + "第 " + previous.index + " 行的编号与第 " + index + " 行重复，请核对原始编号。"
+                    };
+                    return issue(key,"与第 " + previous.index + " 行重复，请核对原始编号。");
+                  }
+                  ids.set(value,{field:fields[i],index});
+                }
+              } else if (key === "currency") {
+                if (!/^[A-Z]{3}$/.test(value)) return issue(key,"应为三个大写英文字母，例如 CNY。");
+              } else if (key === "day") {
+                if (!/^\d+$/.test(value) || Number(value)>1000000) return issue(key,"应为 0 至 1,000,000 的整数。");
+              } else {
+                if (!/^(0|[1-9]\d{0,15})$/.test(value)) return issue(key,"应为 1 至 16 位整数，不含小数点、分隔符或多余前导零。");
+                if (BigInt(value)>9000000000000000n) return issue(key,"不能超过 9,000,000,000,000,000。");
+                if (key === "amount" && value === "0") return issue(key,"须大于零。");
+              }
+            }
+            if (kind === "batches" && BigInt(fields[4].value) <= BigInt(fields[5].value) + BigInt(fields[6].value))
+              return issue("gross","扣除退款和手续费后须大于零，请核对三项金额。");
+          }
+        }
+        for (const [key,[lo,hi]] of Object.entries(policyLimits)) {
+          const field = el(key), value = field.value.trim();
+          if (!/^\d+$/.test(value) || Number(value) < lo || Number(value) > hi) {
+            return {field,text:labels[key] + "应为 " + lo + " 至 " + hi + " 的整数。"};
+          }
+        }
+      }
       function run() {
+        clearFieldError();
         revision++;
         describePolicy();
         feedback("");
@@ -864,9 +1029,18 @@
           refreshChoices();
           el("export").disabled = el("save-input").disabled = false;
         } catch (err) {
-          const message = err.message.replace("credit: duplicate id:", "银行入账编号重复 ·")
-            .replace("batch: duplicate id:", "结算批次编号重复 ·");
+          const problem = locateFieldError();
+          const message = problem?.text || err.message;
           el("reports").replaceChildren(make("p", "未完成核对 · " + message, "message error"));
+          if (problem) {
+            const {field,text} = problem;
+            const hint = make("p",text,"message error");
+            hint.id = "field-error";
+            field.closest(".scroll, .settings").after(hint);
+            field.setAttribute("aria-invalid","true");
+            field.setAttribute("aria-describedby",hint.id);
+            field.focus();
+          }
         }
       }
       function feedback(message, problem = false) {
@@ -875,6 +1049,8 @@
         el("feedback").hidden = !message;
       }
       function load(index) {
+        forgetRemoval();
+        lastEditedId = null;
         current = index;
         const example = index === -1 ? imported : examples[index];
         links = example.links || [];
@@ -975,7 +1151,21 @@
           const input = JSON.parse(readCsv(a,b,p.window,p.max_parts,p.budget));
           applyImport(input,before);
         } catch (err) {
-          el("csv-error").textContent = "导入失败，原表已保留。" + err.message;
+          const reasons = {
+            "missing columns":"列数不足，请对照模板补齐各列。",
+            "too many columns":"列数过多，请检查字段内的逗号是否已用双引号包围。",
+            "unclosed quote or multiline field":"双引号未闭合或字段包含换行，请将一条记录写在一行。",
+            "quote inside unquoted field":"字段内有孤立的双引号，请检查转义。",
+            "text after closing quote":"结束引号后有多余内容。",
+            "day must be an unsigned integer":"天数必须为非负整数。",
+            "missing header":"缺少表头，请下载模板核对。"
+          };
+          const message = err.message.replace(/^(batches|credits): line (\d+): (.+)$/, (_,kind,line,reason) => {
+            const title = kind === "batches" ? "结算批次" : "银行入账";
+            const detail = reasons[reason] || reason.replace(/^expected /,"表头应为 ");
+            return title + " CSV 第 " + line + " 行，" + detail;
+          });
+          el("csv-error").textContent = "导入失败，原表已保留。" + message;
           el("csv-error").hidden = false;
         } finally {
           importing(false);
@@ -1018,7 +1208,7 @@
       el("add-credit").onclick = () => appendRow("credits");
       el("run").onclick = () => {
         run();
-        if (el("result").getBoundingClientRect().top > innerHeight - 150) el("result").scrollIntoView();
+        if (!el("field-error") && el("result").getBoundingClientRect().top > innerHeight - 150) el("result").scrollIntoView();
       };
       document.addEventListener("input", event => {
         if (event.target.type === "file") { el("csv-error").hidden = true; return; }

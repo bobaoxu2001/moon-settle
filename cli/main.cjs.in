@@ -9,8 +9,8 @@ const bridge = (() => {
 })();
 
 const help = `Local settlement review — Node.js 22+
-  node moon-settle.cjs [--summary | --evidence | --focus-row N] [INPUT.json | -]
-  node moon-settle.cjs [--summary | --evidence | --focus-row N] --csv BATCHES CREDITS
+  node moon-settle.cjs [--summary | --summary-json | --evidence | --focus-row N] [INPUT.json | -]
+  node moon-settle.cjs [--summary | --summary-json | --evidence | --focus-row N] --csv BATCHES CREDITS
                        [--window 3] [--max-parts 3] [--budget 50000]
 
 Read a request or a saved {input,output} bundle. Recompute from input only.
@@ -18,43 +18,54 @@ Use - for stdin once. CSV options apply only to the two-table mode.
 UTF-8 only. Max 2 MiB of JSON or 1 MiB per CSV. Local regular files only.
 Use --focus-row N to challenge a variable group by input batch number (1-based).
 Default output includes IDs and totals. --summary prints status counts only.
+--summary-json prints only a decision and four status counts as JSON.
+CSV limits: window 0..365, max-parts 1..6, budget 1..200000.
+Errors may include a reason, field, CSV line or one-based JSON section row.
 --evidence emits a fresh bundle including the original business data.
 Exit codes: 0 all unique, 1 review required, 2 invalid input, 3 runtime failure.
 `;
 
 class InputError extends Error {
-  constructor(error, source, line) {
+  constructor(error, source, line, details) {
     super(error);
-    this.details = {error, source, line};
+    this.details = {error, source, line, ...details};
   }
+}
+
+const bounds = {window:[0,365], max_parts:[1,6], budget:[1,200000]};
+function policyRange(field) {
+  const [min,max] = bounds[field];
+  return {reason:'policy_range',field,min,max};
 }
 
 function options(args) {
   const config = {
-    'focus-row': {type:'string'}, csv: {type:'boolean'}, summary: {type:'boolean'}, evidence: {type:'boolean'},
+    'focus-row': {type:'string'}, csv: {type:'boolean'}, summary: {type:'boolean'},
+    'summary-json': {type:'boolean'}, evidence: {type:'boolean'},
     window: {type:'string'}, 'max-parts': {type:'string'}, budget: {type:'string'},
   };
   let parsed;
   try {
     parsed = parseArgs({args, options:config, allowPositionals:true, tokens:true});
   } catch {
-    throw new InputError('usage');
+    throw new InputError('usage', undefined, undefined, {reason:'arguments'});
   }
   const {values: flags, positionals: paths, tokens} = parsed;
   const names = tokens.filter(t => t.kind === 'option').map(t => t.name);
-  if (new Set(names).size !== names.length || (flags.summary && flags.evidence)
-    || (flags.csv ? paths.length !== 2 : paths.length > 1)
-    || paths.filter(p => p === '-').length > 1) throw new InputError('usage');
-  if (flags['focus-row'] !== undefined &&
-    (flags.summary || flags.evidence || !/^[1-9][0-9]{0,2}$/.test(flags['focus-row']))) {
-    throw new InputError('usage');
-  }
+  function usage(reason) { throw new InputError('usage', undefined, undefined, {reason}); }
+  if (new Set(names).size !== names.length) usage('duplicate_option');
+  if (['summary','summary-json','focus-row','evidence'].filter(k=>flags[k] !== undefined).length > 1) usage('output_mode');
+  if (paths.filter(p => p === '-').length > 1) usage('stdin_count');
+  if (flags.csv ? paths.length !== 2 : paths.length > 1) usage('file_count');
+  if (flags['focus-row'] !== undefined && !/^[1-9][0-9]{0,2}$/.test(flags['focus-row'])) usage('row_number');
   const policy = ['window', 'max-parts', 'budget'].map((key, i) => {
     const raw = flags[key];
     if (raw === undefined) return [3, 3, 50000][i];
-    if (!flags.csv || !/^(0|[1-9][0-9]{0,5})$/.test(raw)
-      || Number(raw) < [0,1,1][i] || Number(raw) > [365,6,200000][i]) {
-      throw new InputError('invalid_policy');
+    const field = key.replace('-', '_');
+    const [min,max] = bounds[field];
+    if (!flags.csv) throw new InputError('invalid_policy',undefined,undefined,{reason:'csv_only',field});
+    if (!/^(0|[1-9][0-9]{0,5})$/.test(raw) || Number(raw) < min || Number(raw) > max) {
+      throw new InputError('invalid_policy',undefined,undefined,policyRange(field));
     }
     return Number(raw);
   });
@@ -96,14 +107,115 @@ async function read(path, source) {
   }
 }
 
-// The bridge may mention business IDs in a diagnostic. Never forward that
-// text, file paths, argv or traces to logs. Preserve only a safe row number.
-function checkRequest(raw, csv) {
+// Match only bridge-owned prefixes or fixed phrases. IDs may themselves
+// contain punctuation, diagnostic-looking text and numbers. Never forward
+// substrings of IDs, raw values, file names, parser messages or stack traces.
+function diagnostic(message, isolated = false) {
+  const row = /^(batches|credits)\[(\d{1,3})\](?:\.(day|gross|fee|refund|amount))?: /.exec(message);
+  if (row) {
+    const field = row[3];
+    const reason = !field ? 'row_shape' : field === 'day' ? 'day_format' : 'money_format';
+    return {reason,section:row[1],row:Number(row[2])+1,field};
+  }
+  const fact = /^links\[(\d{1,3})\]: (.*)$/.exec(message);
+  if (fact) {
+    const reasons = new Map([
+      ['unknown batch ID','link_batch'], ['unknown credit ID','link_credit'],
+      ['different accounts or currencies','link_scope'], ['duplicate batch-credit pair','link_duplicate'],
+    ]);
+    return {reason:reasons.get(fact[2]) ?? 'link_shape',section:'links',row:Number(fact[1])+1};
+  }
+  const policy = /^(window|max_parts|budget): expected unsigned integer$/.exec(message);
+  if (policy) return {reason:'policy_integer',field:policy[1]};
+  const invalid = /^invalid (id|account|currency|day|gross|fee|refund|amount) length$/.exec(message);
+  if (invalid) return {reason:'field_length',field:invalid[1]};
+  if (!isolated && /^(batch|credit): duplicate id: /.test(message)) {
+    return {reason:'duplicate_id',field:'id'};
+  }
+  for (const [pattern,reason,field] of [
+    [/^invalid JSON,/, 'json_syntax'],
+    [/^expected (a request object|batches, credits)/, 'request_shape'],
+    [/^(missing header|expected id,account,)/, 'header'],
+    [/^(too many|missing) columns$/, 'columns'],
+    [/^(unclosed quote|quote inside|text after closing|unsupported line break)/, 'quoting'],
+    [/^day (must be an unsigned integer|overflow)$/, 'day_format', 'day'],
+    [/^(batch|credit): invalid id or account$/, 'identifier'],
+    [/^(batch|credit): .*: currency must be three uppercase ASCII letters$/, 'currency', 'currency'],
+    [/^(batch|credit): .*: day out of range$/, 'day_range', 'day'],
+    [/^batch .*: non-positive net$/, 'net_positive'],
+    [/^(batch .*: monetary field|credit .*: amount) out of range$/, 'amount_range'],
+    [/^(expected 1\.\.256 total rows|more than 256 rows|batches and credits: no data rows)/, 'row_count'],
+    [/^(request too large|file too large)$/, 'size'],
+  ]) {
+    if (pattern.test(message)) return {reason,field};
+  }
+  return {reason:'validation'};
+}
+
+// The validated wire shape has already passed lexical checks in these cases.
+// Locate the first failing row by validating nonempty prefixes. Remove links
+// from probes because they may reference records outside a prefix. A probe
+// never approves or mutates the rejected input.
+function locateRow(text, message, detail) {
+  if (!['duplicate_id','identifier','currency','day_range','net_positive','amount_range'].includes(detail.reason)) return;
+  const parsed = JSON.parse(text);
+  const q = parsed.input ?? parsed;
+  const section = message.startsWith('batch') ? 'batches' : 'credits';
+  const rows = q[section];
+  const probe = {window:q.window, max_parts:q.max_parts, budget:q.budget, batches:[], credits:[]};
+  function failure(n) {
+    probe[section] = rows.slice(0,n);
+    return JSON.parse(bridge.readRequest(JSON.stringify(probe))).error;
+  }
+  let lo = 1, hi = rows.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (failure(mid)) hi = mid;
+    else lo = mid + 1;
+  }
+  if (failure(lo) !== message) return;
+  // The literal ID "duplicate id" can precede a currency or date error.
+  // Confirm duplication using the actual IDs on the same side.
+  if (detail.reason === 'duplicate_id' && !rows.slice(0,lo-1).some(r=>r.id===rows[lo-1].id)) {
+    Object.assign(detail,diagnostic(message,true));
+  }
+  Object.assign(detail,{section,row:lo});
+}
+
+// Use the existing CSV parser for quoted IDs. A lone row cannot have a
+// duplicate, so reproducing the same error isolates a currency/date issue.
+function checkSingleRow(tables, source, line, message) {
+  const one = ['batches','credits'].map(key => {
+    const lines = tables[key].split(/\r?\n/);
+    return key===source ? lines[0]+'\n'+lines[line-1] : lines[0];
+  });
+  const result = JSON.parse(bridge.readCsv(...one,3,3,50000));
+  return result.error === source+': line 2: '+message;
+}
+
+function checkRequest(raw, csv, text) {
   const input = JSON.parse(raw);
   if (!input.error) return input;
-  const pos = /^(batches|credits): line (\d+):/.exec(input.error);
+  if (input.code === 'too_large') {
+    const side = /^(batches|credits): file too large$/.exec(input.error);
+    throw new InputError(csv ? 'invalid_csv' : 'invalid_request',
+      csv ? side?.[1] ?? 'csv' : 'json', undefined, {reason:'size'});
+  }
+  if (!csv && input.code === 'invalid_policy') {
+    const parsed = JSON.parse(text);
+    const q = parsed.input ?? parsed;
+    const field = Object.keys(bounds).find(k=>q[k]<bounds[k][0] || q[k]>bounds[k][1]);
+    throw new InputError('invalid_request','json',undefined,field ? policyRange(field) : {reason:'policy_range'});
+  }
+  const pos = csv && /^(batches|credits): line (\d{1,3}): /.exec(input.error);
+  const message = pos ? input.error.slice(pos[0].length) : input.error;
+  let detail = diagnostic(message);
+  if (pos && detail.reason==='duplicate_id' && checkSingleRow(text,pos[1],Number(pos[2]),message)) {
+    detail = diagnostic(message,true);
+  }
+  if (!csv) locateRow(text,input.error,detail);
   throw new InputError(csv ? 'invalid_csv' : 'invalid_request',
-    pos ? pos[1] : csv ? 'csv' : 'json', pos ? Number(pos[2]) : undefined);
+    pos ? pos[1] : csv ? 'csv' : 'json', pos ? Number(pos[2]) : undefined, detail);
 }
 
 async function main(args) {
@@ -114,13 +226,18 @@ async function main(args) {
   const {paths, flags, policy} = options(args);
   // MoonBit sees the original text before JS can discard duplicate keys
   // or round numeric tokens. Never evaluate a supplied output field.
+  const text = flags.csv
+    ? {batches:await read(paths[0], 'batches'),credits:await read(paths[1], 'credits')}
+    : await read(paths[0] ?? '-', 'json');
   const raw = flags.csv
-    ? bridge.readCsv(await read(paths[0], 'batches'), await read(paths[1], 'credits'), ...policy)
-    : bridge.readRequest(await read(paths[0] ?? '-', 'json'));
-  const input = checkRequest(raw, flags.csv);
+    ? bridge.readCsv(text.batches,text.credits,...policy)
+    : bridge.readRequest(text);
+  const input = checkRequest(raw, flags.csv, text);
   // Refer to a batch by position so its ID stays out of command history.
   const row = flags['focus-row'];
-  if (row && Number(row) > input.batches.length) throw new InputError('invalid_row');
+  if (row && Number(row) > input.batches.length) {
+    throw new InputError('invalid_row',undefined,undefined,{reason:'row_range',max:input.batches.length});
+  }
   const output = JSON.parse(row
     ? bridge.illustrate(raw, input.batches[Number(row)-1].id)
     : bridge.settle(raw));
@@ -132,7 +249,9 @@ async function main(args) {
   }
   const pass = counts.unique === output.reports.length;
   process.exitCode = pass ? 0 : 1;
-  if (flags.summary) {
+  if (flags['summary-json']) {
+    process.stdout.write(JSON.stringify({status:pass?'unique':'review',counts}) + '\n');
+  } else if (flags.summary) {
     const items = Object.entries(counts).map(([k,v]) => k + '=' + v).join(' ');
     process.stdout.write((pass ? 'UNIQUE ' : 'REVIEW ') + items + '\n');
   } else {

@@ -36,6 +36,10 @@ jobs:
           node bench/sim/run.mjs
           node bench/sim/trial-test.mjs
           node bench/sim/triage-test.mjs
+      - name: Exercise 1,000 rule-based local sessions
+        run: |
+          node bench/sim/agents/run.mjs
+          node -e "if (require('./dist/agents.json').records.some(r => r.status !== 'ok')) process.exit(1)"
       - name: Check all small evidence graphs and targeted counterexamples
         run: python3 bench/reference/check_stability.py --exhaustive
       - name: Compare decisions and verify every benchmark assignment
@@ -68,4 +72,5 @@ jobs:
             dist/moon-settle.cjs
             dist/site/index.html
             dist/simulation.json
+            dist/agents.json
           if-no-files-found: error

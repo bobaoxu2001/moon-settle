@@ -74,3 +74,15 @@ Orient each assigned edge from center to lot and every other eligible edge from 
 Supply a batch ID via `focus` to request a counterexample to its first-plan group. Ordered cases select an exchange at that group's boundary. The capacity solver selects its center. General exact cover substitutes one complete alternative in the relevant component. Other components keep their first cover. Focus chooses among proven witnesses without adding evidence or changing the first plan, group labels, status or step counts. Only a `variable` group guarantees a changed second witness.
 
 The [independent verification](https://github.com/bobaoxu2001/moon-settle/blob/v0.3.0/bench/reference/STABILITY.md) counts all possible assignments for small ledgers and checks which edges survive intersection across the entire set. It also replays targeted witnesses and checks the exact ID differences.
+
+## 6. Exact counts on small one-to-one ledgers
+
+`pair_counts` answers a different question from finding two witnesses. It counts all complete bijections and, for each batch and credit, the number containing that edge. The caller opts into this calculation with `max_parts = 1` and at most 16 rows on each side. The solver's step budget is range-checked but does not truncate this separate bounded calculation. Unequal side lengths give zero assignments.
+
+A candidate edge needs matching account, currency and net amount, an admissible lag, and no exclusion. For each required pair, an edge must use both endpoints or neither. These conditions are sufficient because each matching is bijective.
+
+In input order, let a mask S denote credits used by the first |S| batches. Start the forward count F[∅] at one. For each unused eligible credit j for batch |S|, add F[S] to F[S ∪ {j}]. Every prefix has a unique predecessor with its last pair removed. Hence F[full] counts all complete plans once.
+
+Set R[full] to one and sum successor counts in reverse mask order. For the transition from S to S ∪ {j}, add F[S] × R[S ∪ {j}] to the cell (|S|, j). Each full plan containing that pair has exactly one prefix mask at that position. Unreachable prefixes contribute zero. Every row and column therefore sums to the total. Each nonzero cell equal to the positive total is forced. When the total is zero there are no forced pairs.
+
+The two passes take O(n 2ⁿ) time and O(2ⁿ + n²) space after eligibility checks. No count or intermediate product exceeds 16! = 20,922,789,888,000. Counts are exact Int64 values, represented as decimal strings on the wire. Counts describe possibilities under the supplied restrictions and carry no probability model. The typed call covers the whole request. The offline display calls it separately for each eligible account and currency.

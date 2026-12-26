@@ -33,6 +33,17 @@ h1{font-size:clamp(25px,3.3vw,38px);line-height:1.28;margin-bottom:8px;letter-sp
 .layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(310px,1fr);gap:20px}
 .panel,.feed{border:1px solid var(--edge);background:white;border-radius:17px;padding:24px;box-shadow:0 5px 12px #17422c05}
 h2{font-size:19px}
+.summary h2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#count{font-weight:600;background:var(--mint);border-radius:6px;color:#08604e;font-size:13px;padding:2px 7px}
+#support{border-top:1px solid var(--edge);padding-top:11px;margin-top:11px}
+#support summary{cursor:pointer;color:var(--green);font-weight:600;font-size:14px}
+#support table{border-collapse:collapse;width:100%;font:14px var(--mono);margin:10px 0}
+#support th,#support td{padding:6px 2px;text-align:center;border:2px solid white;border-radius:5px}
+#support th{font-weight:600;color:var(--muted)}
+#support td{background:#f4f6f5;color:#5f6864}
+#support td.some{background:#fff3db;color:var(--amber)}
+#support td.all{background:var(--mint);color:var(--green);font-weight:700}
+#support p{color:var(--muted);font-size:13px}
 #totals{color:var(--green);font-size:14px;font-weight:620}
 .views{gap:5px;margin:14px 0}
 .views button{border-radius:20px;padding:5px 13px;font-size:13px}
@@ -54,6 +65,8 @@ h2{font-size:19px}
 .step{font:650 13px var(--mono);letter-spacing:.06em;color:var(--green);display:flex;align-items:center;gap:14px}
 progress{height:7px;accent-color:var(--green);width:60%;margin-left:auto}
 .guide h2{font-size:23px;line-height:1.35;margin-bottom:10px}
+#reading{background:#edf6f0;color:#165743;padding:11px 14px;font-size:14px;border-radius:9px}
+#facts:empty{display:none}
 #explain{color:#375555;line-height:1.8}
 #facts{margin:0;padding:0;list-style:none;font-weight:600;font-size:14px;color:#126553}
 #facts li{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:7px;background:var(--mint);margin:4px 0}
@@ -107,7 +120,7 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
   </section>
   <div class="layout">
     <section class="panel">
-      <div class="summary"><h2 data-en="Matching plan">配对方案</h2><span id="totals" aria-live="polite"></span></div>
+      <div class="summary"><h2><span data-en="Matching plan">配对方案</span><span id="count" aria-live="polite"></span></h2><span id="totals" aria-live="polite"></span></div>
       <div class="views" id="views" role="group" aria-label="Plans"></div>
       <div class="columns"><span data-en="Net · CNY cents">批次净额 · 分</span><span data-en="Credit · CNY cents">银行入账 · 分</span></div>
       <div class="map" aria-hidden="true">
@@ -117,11 +130,20 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
       </div>
       <p class="sr" id="mapping" role="status" aria-atomic="true"></p>
       <div class="legend"><span data-en="Can change">仍有别的配法</span><span data-en="In every valid plan">所有方案都相同</span></div>
+      <details id="support">
+        <summary data-en="How often does each pair occur?">每一对在全部配法里出现几次？</summary>
+        <table aria-describedby="meaning">
+          <caption class="sr" data-en="Feasible plans containing each batch and credit pair">每对结算与入账同时出现的完整方案数量</caption>
+          <thead id="count-head"></thead><tbody id="count-grid"></tbody>
+        </table>
+        <p id="meaning"></p>
+      </details>
     </section>
     <section class="panel guide">
       <div class="step"><span id="step"></span><progress id="meter" aria-label="Progress" max="4" value="1"></progress></div>
       <div aria-live="polite"><h2 id="headline"></h2><p id="explain"></p></div>
       <ul id="facts"></ul>
+      <p id="reading" hidden></p>
       <div class="actions"><button id="back" data-en="Back">上一步</button><button id="next"></button></div>
     </section>
   </div>
@@ -130,7 +152,7 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
     <div><h2 data-en="What would make this easier?">哪一步可以更好用？</h2>
     <p data-en="Optional public feedback on GitHub. Share only the synthetic example. No data is attached.">反馈将以你的 GitHub 账号公开提交。请只描述合成示例，链接不附带任何账本数据。</p>
     <details><summary data-en="No GitHub account? Copy a prompt for the person who shared this demo.">没有 GitHub 账号？复制提纲回复分享者</summary>
-      <p data-en="MoonSettle 0.4.0 · I tried ___ . I expected ___ . What happened was ___ . My suggestion is ___ . Please omit private data.">MoonSettle 0.4.0 · 我尝试了___。原以为___，实际看到___。最希望改的是___。请勿附带隐私数据。</p>
+      <p data-en="MoonSettle 0.5.0 · I tried ___ . I expected ___ . What happened was ___ . My suggestion is ___ . Please omit private data.">MoonSettle 0.5.0 · 我尝试了___。原以为___，实际看到___。最希望改的是___。请勿附带隐私数据。</p>
     </details></div>
     <div class="actions">
       <a id="trial-feedback" href="https://github.com/bobaoxu2001/moon-settle/issues/new?template=trial.yml" target="_blank" rel="noreferrer" data-en="Trial feedback ↗">试用反馈 ↗</a>
@@ -154,7 +176,26 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
     {batch:'B01',credit:'C01',required:true},
     {batch:'B02',credit:'C03',required:false}
   ];
-  let en=location.hash==='#en', step=0, view=0;
+  // Only fixed demo coordinates may travel in the fragment. Never serialize a ledger.
+  const choices=[2,3,2,1];
+  const defaults=[0,2,0,0];
+  let en=false, step=0, view=0, selected=defaults.slice();
+  function restore(){
+    const match=/^#(en|zh)(?:\/([1-4])\/([1-3]))?(\/counts)?$/.exec(location.hash);
+    en=match?.[1]==='en';
+    step=Number(match?.[2]||1)-1;
+    selected=defaults.slice();
+    const requested=Number(match?.[3]||1)-1;
+    view=requested<choices[step]?requested:defaults[step];
+    selected[step]=view;
+    $('support').open=Boolean(match?.[4]);
+  }
+  function remember(){
+    selected[step]=view;
+    const hash=(en?'#en':'#zh')+(step||view?'/'+(step+1)+'/'+(view+1):'')+($('support').open?'/counts':'');
+    if(location.hash===hash || (!location.hash && hash==='#zh')) return;
+    try {history.replaceState(null,'',hash)} catch {location.hash=hash}
+  }
   const T = (zh,english) => en ? english : zh;
   const copy = [
     ['两张图都对，就够了吗？','Do two matching diagrams prove a match?',
@@ -174,6 +215,40 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
      'All four pairs are fixed under these assumptions. Go back one step and two matches become uncertain again. This conclusion depends on the receipts being correct.',
      '重新试用','Restart']
   ];
+  function displayCounts(raw,shown){
+    const {total,by_pair}=JSON.parse(pairCounts(raw));
+    $('count').textContent=T(total+' 种可行配法', total+(total==='1'?' feasible plan':' feasible plans'));
+    const header=(label,scope)=>{
+      const th=document.createElement('th');
+      th.textContent=label;
+      th.scope=scope;
+      return th;
+    };
+    const head=document.createElement('tr');
+    head.append(header(T('批次','Batch'),'col'),...ledger.credits.map(c=>header(c.id,'col')));
+    $('count-head').replaceChildren(head);
+    $('count-grid').replaceChildren(...by_pair.map((values,i)=>{
+      const tr=document.createElement('tr');
+      tr.append(header(ledger.batches[i].id,'row'));
+      for (const value of values) {
+        const td=document.createElement('td');
+        td.textContent=value;
+        td.className=value===total?'all':value==='0'?'':'some';
+        tr.append(td);
+      }
+      return tr;
+    }));
+    const hits=by_pair[2][2];
+    $('reading').textContent=T('读表提示 · B03 → C03 出现在 '+total+' 种配法中的 '+hits+' 种。'+
+      (hits===total?'两张回单让这笔配对固定下来。':'只要还有一种例外，就不能说这笔配对已确定。'),
+      'Reading the table · B03 → C03 appears in '+hits+' of '+total+' plans. '+
+      (hits===total?'The two receipts force this match.':'A single exception is enough to disprove certainty.'));
+    $('reading').hidden=!$('support').open;
+    $('meaning').textContent=T(
+      '上方展示 '+shown+' 张图。表中每格是该配对在全部 '+total+' 种完整配法中出现的次数。0 表示不可能，'+total+' 表示固定。次数不能当作实际付款概率。',
+      'Showing '+shown+' of '+total+' plans above. Each cell counts complete plans containing that pair. Zero means impossible, '+total+' means fixed. Counts do not indicate payment probabilities.'
+    );
+  }
   function render() {
     document.documentElement.lang=T('zh-CN','en');
     nodes.forEach(([node,zh])=>node.textContent=T(zh,node.dataset.en));
@@ -203,6 +278,7 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
     const report=JSON.parse(settle(raw)).reports[0];
     const plans=report.plans.slice();
     if(step===1) plans.push(JSON.parse(illustrate(raw,'B03')).reports[0].plans[1]);
+    displayCounts(raw,plans.length);
     const fixed=new Set(report.plans[0].flatMap((g,i)=>report.stability[i]==='forced'?[...g.batches,...g.credits]:[]));
     const n=report.stability.filter(x=>x==='forced').length;
     $('totals').textContent=T(n+' 组固定 · '+(4-n)+' 组可变',n+' fixed · '+(4-n)+' variable');
@@ -211,7 +287,7 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
       const b=document.createElement('button');
       b.textContent=i===2?T('B03 反例','B03 alternative'):T('方案 ','Plan ')+(i+1);
       b.setAttribute('aria-pressed',String(i===view));
-      b.onclick=()=>{view=i;render();$('views').children[i].focus({preventScroll:true})};
+      b.onclick=()=>{view=i;remember();render();$('views').children[i].focus({preventScroll:true})};
       $('views').append(b);
     });
     const choice=plans[view];
@@ -246,8 +322,10 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
   }
   function move(to){
     const restoreFocus=to===0 && document.activeElement===$('back');
+    if(to===0 && step===3) {selected=defaults.slice();$('support').open=false}
     step=to;
-    view=step===1?2:0;
+    view=selected[step];
+    remember();
     render();
     if(restoreFocus) $('next').focus({preventScroll:true});
     if($('next').getBoundingClientRect().bottom>innerHeight) {
@@ -256,12 +334,17 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
   }
   $('lang').onclick=()=>{
     en=!en;
+    remember();
     render();
-    const fragment=en?'#en':'#zh';
-    try {history.replaceState(null,'',fragment)} catch {location.hash=fragment}
   };
+  $('support').ontoggle=()=>{
+    $('reading').hidden=!$('support').open;
+    remember();
+  };
+  window.addEventListener('hashchange',()=>{restore();render()});
   $('next').onclick=()=>move((step+1)%4);
   $('back').onclick=()=>move(Math.max(0,step-1));
+  restore();
   render();
 })();
 </script>

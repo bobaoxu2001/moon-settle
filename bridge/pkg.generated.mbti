@@ -4,6 +4,8 @@ package "bobaoxu2001/moon-settle/bridge"
 // Values
 pub fn illustrate(String, String) -> String
 
+pub fn pair_counts(String) -> String
+
 pub fn read_csv(String, String, Int32, Int32, Int32) -> String
 
 pub fn read_request(String) -> String

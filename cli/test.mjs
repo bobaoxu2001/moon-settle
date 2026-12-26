@@ -59,6 +59,8 @@ try {
   assert.deepEqual(bundle.input.batches, request.batches);
   assert.deepEqual(JSON.parse(run([], evidence, 0)), out);
   assert.equal(run(['--summary'], json, 0), 'UNIQUE unique=1 ambiguous=0 impossible=0 limit=0\n');
+  assert.deepEqual(JSON.parse(run(['--summary-json'],json,0)),
+    {status:'unique',counts:{unique:1,ambiguous:0,impossible:0,limit:0}});
   assert.deepEqual(JSON.parse(run([...csv,'--window','3','--max-parts','2','--budget','50000'], '', 0)), out);
   assert.deepEqual(JSON.parse(run(['--csv','-','credits.csv','--max-parts=2'], '\ufeff'+batches.replace(/\r?\n/g,'\r\n'), 0)), out);
   assert.equal(JSON.parse(run([...csv,'--max-parts','1'], '', 1)).reports[0].status, 'impossible');
@@ -83,6 +85,62 @@ try {
   }
   const forged = JSON.stringify({input:mixed,output:out});
   assert.equal(run(['--summary'], forged, 1), 'REVIEW unique=1 ambiguous=1 impossible=0 limit=0\n');
+  assert.deepEqual(JSON.parse(run(['--summary-json'],forged,1)),
+    {status:'review',counts:{unique:1,ambiguous:1,impossible:0,limit:0}});
+  for (const flag of [['--summary'],['--evidence'],['--focus-row','1']]) {
+    assert.equal(invalid(['--summary-json',...flag],json,'usage').reason,'output_mode');
+  }
+  assert.deepEqual(invalid([...csv,'--budget','200001'],'','invalid_policy'),
+    {error:'invalid_policy',reason:'policy_range',field:'budget',min:1,max:200000});
+  assert.equal(invalid(['--summary-json','--window','1'],json,'invalid_policy').reason,'csv_only');
+  for (const [field, value, min, max] of [
+    ['budget',0,1,200000], ['window',366,0,365], ['max_parts',7,1,6],
+  ]) {
+    const q = {...request,[field]:value};
+    const input = field==='window' ? {input:q,output:{}} : q;
+    assert.deepEqual(invalid([],JSON.stringify(input),'invalid_request'),
+      {error:'invalid_request',source:'json',reason:'policy_range',field,min,max});
+  }
+  assert.deepEqual(invalid([],json.replace('"6000"','"6.00"'),'invalid_request'),
+    {error:'invalid_request',source:'json',reason:'money_format',section:'batches',row:2,field:'gross'});
+  const damaged = structuredClone(request);
+  // An identifier can look like a diagnostic. Never extract its values.
+  damaged.credits[2].id = damaged.credits[0].id = 'PRIVATE: credits[99].day: day out of range';
+  damaged.links = [{batch:damaged.batches[0].id,credit:damaged.credits[0].id,required:true}];
+  assert.deepEqual(invalid(['--summary-json'],JSON.stringify({input:damaged,output:{}}),'invalid_request'),
+    {error:'invalid_request',source:'json',reason:'duplicate_id',section:'credits',row:3,field:'id'});
+  damaged.credits[2].id='C03';
+  damaged.credits[2].currency='PRIVATE';
+  assert.deepEqual(invalid([],JSON.stringify(damaged),'invalid_request'),
+    {error:'invalid_request',source:'json',reason:'currency',section:'credits',row:3,field:'currency'});
+  damaged.credits[2].currency='CNY';
+  damaged.links[0].credit='PRIVATE';
+  assert.deepEqual(invalid([],JSON.stringify(damaged),'invalid_request'),
+    {error:'invalid_request',source:'json',reason:'link_credit',section:'links',row:1});
+  // A single row named "duplicate id" produces exactly the same bridge
+  // text as a genuine repeated ID named "day out of range".
+  const awkward = structuredClone(request);
+  awkward.batches[1].id='duplicate id';
+  awkward.batches[1].currency='usd';
+  assert.deepEqual(invalid([],JSON.stringify(awkward),'invalid_request'),
+    {error:'invalid_request',source:'json',reason:'currency',section:'batches',row:2,field:'currency'});
+  awkward.credits[1].id='duplicate id';
+  awkward.credits[1].day=1000001;
+  awkward.batches[1].currency='CNY';
+  assert.deepEqual(invalid([],JSON.stringify({input:awkward,output:{}}),'invalid_request'),
+    {error:'invalid_request',source:'json',reason:'day_range',section:'credits',row:2,field:'day'});
+  awkward.credits[0].id=awkward.credits[1].id='day out of range';
+  assert.deepEqual(invalid([],JSON.stringify(awkward),'invalid_request'),
+    {error:'invalid_request',source:'json',reason:'duplicate_id',section:'credits',row:2,field:'id'});
+  const oddBatch = batches.replace('B02,ST01,CNY','"duplicate id: PRIVATE, branch",ST01,usd');
+  assert.deepEqual(invalid(['--csv','-','credits.csv'],oddBatch,'invalid_csv'),
+    {error:'invalid_csv',source:'batches',reason:'currency',field:'currency',line:3});
+  const oddCredit = credits.replace('C02,ST01,CNY,1','"duplicate id",ST01,CNY,1000001').replace(/\r?\n/g,'\r\n');
+  assert.deepEqual(invalid(['--csv','batches.csv','-'],oddCredit,'invalid_csv'),
+    {error:'invalid_csv',source:'credits',reason:'day_range',field:'day',line:3});
+  const sameMessage = oddCredit.replace('C01','day out of range').replace('"duplicate id"','day out of range');
+  assert.deepEqual(invalid(['--csv','batches.csv','-'],sameMessage,'invalid_csv'),
+    {error:'invalid_csv',source:'credits',reason:'duplicate_id',field:'id',line:3});
   const unicode = json.replaceAll('ST01','店铺-甲');
   assert.equal(JSON.parse(run([], unicode, 0)).reports[0].account, '店铺-甲');
   invalid([], fake.replace('"window":3','"window":3.00000000000000001'), 'invalid_request');
@@ -94,6 +152,9 @@ try {
   const row = invalid(['--csv','-','credits.csv'], batches.replace('10000','PRIVATE'), 'invalid_csv');
   assert.equal(row.source, 'batches');
   assert.equal(row.line, 2);
+  assert.equal(row.reason,'money_format');
+  assert.equal(row.field,'gross');
+  assert.equal(invalid(['--csv','batches.csv','-'],credits.replace('C02','"PRIVATE'),'invalid_csv').reason,'quoting');
   invalid(['PRIVATE.json'], '', 'read_failed');
   invalid(['https://PRIVATE.invalid/test.json'], '', 'local_file_required');
   invalid(['.'], '', 'local_file_required');
@@ -105,6 +166,13 @@ try {
   invalid([...csv,'--window','4294967296'], '', 'invalid_policy');
   invalid([...csv,'--budget','0'], '', 'invalid_policy');
   invalid(['--csv','big.csv','credits.csv'], '', 'too_large');
+  const overTextLimit = 'X'.repeat(524289);
+  assert.deepEqual(invalid(['--csv','-','credits.csv'],overTextLimit,'invalid_csv'),
+    {error:'invalid_csv',source:'batches',reason:'size'});
+  assert.deepEqual(invalid(['--csv','batches.csv','-'],overTextLimit,'invalid_csv'),
+    {error:'invalid_csv',source:'credits',reason:'size'});
+  assert.deepEqual(invalid([],json.padEnd(524289),'invalid_request'),
+    {error:'invalid_request',source:'json',reason:'size'});
   invalid([], Buffer.alloc(2097153), 'too_large');
   // Even a unique result must fail closed if stdout cannot be written.
   const readOnly = openSync(join(dir, 'request.json'), 'r');

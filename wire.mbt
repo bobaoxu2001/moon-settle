@@ -89,8 +89,8 @@ fn check_shape(value : Json) -> String? {
 }
 
 ///|
-fn reject(msg : String) -> String {
-  let obj : Json = { "error": @json.to_json(msg) }
+fn reject(msg : String, code : String) -> String {
+  let obj : Json = { "error": @json.to_json(msg), "code": @json.to_json(code) }
   obj.stringify()
 }
 
@@ -98,16 +98,19 @@ fn reject(msg : String) -> String {
 fn decode_request(
   raw : String,
   allow_bundle : Bool,
-) -> Result[(Request, Array[Link]), String] {
+) -> Result[(Request, Array[Link]), (String, String)] {
   if raw.length() > (if allow_bundle { 2097152 } else { 524288 }) {
-    return Err("request too large")
+    return Err(("request too large", "too_large"))
   }
   let doc = @json.parse(
     raw[:],
     reject_duplicate_keys=true,
     preserve_number_repr=true,
   ) catch {
-    _ => return Err("invalid JSON, duplicate key or excessive nesting")
+    _ =>
+      return Err(
+        ("invalid JSON, duplicate key or excessive nesting", "invalid_json"),
+      )
   }
   let parsed = if allow_bundle &&
     doc is Object(fields) &&
@@ -117,15 +120,17 @@ fn decode_request(
     original
   } else {
     if raw.length() > 524288 {
-      return Err("request too large")
+      return Err(("request too large", "too_large"))
     }
     doc
   }
-  guard parsed is Object(obj) else { return Err("expected a request object") }
+  guard parsed is Object(obj) else {
+    return Err(("expected a request object", "invalid_shape"))
+  }
   let links : Array[Link] = []
   if obj.remove_and_get("links") is Some(value) {
     guard value is Array(items) && items.length() <= 256 else {
-      return Err("links: expected at most 256 entries")
+      return Err(("links: expected at most 256 entries", "invalid_links"))
     }
     for i, item in items {
       guard item is Object(fields) &&
@@ -133,7 +138,9 @@ fn decode_request(
         fields.get("batch") is Some(String(b)) &&
         fields.get("credit") is Some(String(c)) &&
         fields.get("required") is Some(True | False) else {
-        return Err("links[\{i}]: expected batch, credit and required")
+        return Err(
+          ("links[\{i}]: expected batch, credit and required", "invalid_links"),
+        )
       }
       links.push({
         batch: b,
@@ -143,10 +150,11 @@ fn decode_request(
     }
   }
   if check_shape(parsed) is Some(msg) {
-    return Err(msg)
+    return Err((msg, "invalid_shape"))
   }
   let input : Request = @json.from_json(parsed) catch {
-    _ => return Err("invalid field type, name or integer range")
+    _ =>
+      return Err(("invalid field type, name or integer range", "invalid_shape"))
   }
   Ok((input, links))
 }
@@ -157,18 +165,48 @@ fn Request::policy(self : Request) -> Policy {
 }
 
 ///|
+// Classify failures by the stage that rejected them. Never parse a row ID
+// or the human-readable message to decide which machine code to return.
+// Recheck only on failure, preserving the fast path and the typed API.
+fn Request::failure_code(
+  self : Request,
+  links : Array[Link],
+  fallback : String,
+) -> String {
+  let policy = self.policy()
+  if policy.validate() is Err(_) {
+    return "invalid_policy"
+  }
+  if validate(self.batches, self.credits, policy) is Err(_) {
+    return "invalid_rows"
+  }
+  if check_links(self.batches, self.credits, links) is Err(_) {
+    return "invalid_links"
+  }
+  fallback
+}
+
+///|
 /// Import either a raw request or a saved {input,output} bundle. Never
 /// trust saved results. Validate the original input before returning it
 /// in canonical form, with money encoded as decimal strings.
 pub fn read_request(raw : String) -> String {
   match decode_request(raw, true) {
-    Err(msg) => reject(msg)
+    Err((msg, code)) => reject(msg, code)
     Ok((q, links)) =>
       match validate(q.batches, q.credits, q.policy()) {
-        Err(msg) => reject(msg)
+        Err(msg) =>
+          reject(
+            msg,
+            if q.policy().validate() is Err(_) {
+              "invalid_policy"
+            } else {
+              "invalid_rows"
+            },
+          )
         Ok(_) => {
           if check_links(q.batches, q.credits, links) is Err(msg) {
-            return reject(msg)
+            return reject(msg, "invalid_links")
           }
           let doc = @json.to_json(q)
           if !links.is_empty() && doc is Object(obj) {
@@ -182,13 +220,13 @@ pub fn read_request(raw : String) -> String {
 
 ///|
 /// Strict JSON boundary for external tools. Return either {"reports":[...]}
-/// or {"error":"..."}. Reject duplicate keys and unknown fields.
+/// or {"error":"...", "code":"..."}. Reject duplicate keys and unknown fields.
 pub fn reconcile_json(raw : String, focus~ : String = "") -> String {
   match decode_request(raw, false) {
-    Err(msg) => reject(msg)
+    Err((msg, code)) => reject(msg, code)
     Ok((q, links)) =>
       match reconcile(q.batches, q.credits, q.policy(), links~, focus~) {
-        Err(msg) => reject(msg)
+        Err(msg) => reject(msg, q.failure_code(links, "invalid_focus"))
         Ok(reports) => {
           let obj : Json = { "reports": @json.to_json(reports) }
           obj.stringify()

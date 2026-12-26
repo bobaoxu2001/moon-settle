@@ -10,8 +10,8 @@ const template = readFileSync('web/index.html', 'utf8');
 const marker = '/*__MOONBIT_BUNDLE__*/';
 assert.equal(template.split(marker).length, 2);
 assert.doesNotMatch(code, /<\/script|\brequire\s*\(/i);
-const bundle = 'const {settle, readRequest, readCsv, illustrate} = (() => { const exports = {};\n' + code + '\nreturn exports; })();';
-const {settle, readRequest, readCsv, illustrate} = runInNewContext(bundle + '\n({settle, readRequest, readCsv, illustrate})', {}, {timeout: 5000});
+const bundle = 'const {settle, readRequest, readCsv, illustrate, pairCounts} = (() => { const exports = {};\n' + code + '\nreturn exports; })();';
+const {settle, readRequest, readCsv, illustrate, pairCounts} = runInNewContext(bundle + '\n({settle, readRequest, readCsv, illustrate, pairCounts})', {}, {timeout: 5000});
 const input = {
   batches: [{id:'S1', account:'shop', currency:'USD', day:0, gross:'100', fee:'1', refund:'9'}],
   credits: ['60','30'].map((amount,i) => ({id:'C'+i, account:'shop', currency:'USD', day:1, amount})),
@@ -38,6 +38,11 @@ assert.equal(JSON.parse(settle(JSON.stringify({...ledger,max_parts:1}))).reports
 assert.match(JSON.parse(readCsv(fixture('credits.csv'), fixture('batches.csv'),3,2,50000)).error,/line 1/);
 const partial = fixture('partial.json');
 const [base] = JSON.parse(settle(partial)).reports;
+const counts = JSON.parse(pairCounts(partial));
+assert.equal(counts.total, '6');
+assert.deepEqual(counts.by_pair[2], ['2','2','2','0']);
+assert.deepEqual(counts.by_pair[3], ['0','0','0','6']);
+assert.match(JSON.parse(pairCounts(fixture('greedy-trap.json'))).error,/max_parts/);
 assert.deepEqual(base.stability, ['variable','variable','variable','forced']);
 assert.deepEqual(base.plans[0][2], base.plans[1][2]);
 const [target] = JSON.parse(illustrate(partial,'B03')).reports;

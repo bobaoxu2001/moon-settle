@@ -7,6 +7,10 @@ import {
 }
 
 // Values
+pub fn pair_counts(Array[Batch], Array[Credit], Policy, links? : Array[Link]) -> Result[PairCounts, String]
+
+pub fn pair_counts_json(String) -> String
+
 pub fn read_request(String) -> String
 
 pub fn reconcile(Array[Batch], Array[Credit], Policy, links? : Array[Link], focus? : String) -> Result[Array[Report], String]
@@ -62,6 +66,12 @@ pub(all) struct Link {
   batch : String
   credit : String
   required : Bool
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PairCounts {
+  total : Int64
+  by_pair : Array[Array[Int64]]
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)

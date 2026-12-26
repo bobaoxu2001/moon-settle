@@ -125,8 +125,11 @@ fn table(
 }
 
 ///|
-fn error(msg : String) -> String {
-  let result : Json = { "error": @json.to_json(msg) }
+fn error(msg : String, code~ : String = "invalid_csv") -> String {
+  let result : Json = {
+    "error": @json.to_json(msg),
+    "code": @json.to_json(code),
+  }
   result.stringify()
 }
 
@@ -141,13 +144,13 @@ pub fn read_csv(
   policy : @settle.Policy,
 ) -> String {
   if policy.validate() is Err(msg) {
-    return error("policy: " + msg)
+    return error("policy: " + msg, code="invalid_policy")
   }
   if batches_csv.length() > 524288 {
-    return error("batches: file too large")
+    return error("batches: file too large", code="too_large")
   }
   if credits_csv.length() > 524288 {
-    return error("credits: file too large")
+    return error("credits: file too large", code="too_large")
   }
   let left = match
     table(

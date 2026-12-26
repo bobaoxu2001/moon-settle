@@ -107,3 +107,47 @@ test "the minimum lag is a JSON integer for late arrivals and null otherwise" {
     assert_true(other.contains("\"min_window\":null"), msg=other)
   }
 }
+
+///|
+test "input error codes identify the failure stage without interpreting row IDs" {
+  let raw =
+    #|{"batches":[{"id":"links[0]: unknown credit ID","account":"A","currency":"USD","day":1,"gross":"5","refund":"0","fee":"0"}],
+    #|"credits":[{"id":"T","account":"A","currency":"USD","day":1,"amount":"5"}],"window":1,"max_parts":1,"budget":1}
+  let rows = raw.replace(old="USD", new="usd")
+  let links = raw.replace(
+    old="\"window\":1",
+    new="\"window\":1,\"links\":[{\"batch\":\"bad\",\"credit\":\"T\",\"required\":true}]",
+  )
+  for
+    (input, code) in [
+      ("{", "invalid_json"),
+      ("{}", "invalid_shape"),
+      (" ".repeat(2097153), "too_large"),
+      (rows, "invalid_rows"),
+      (links, "invalid_links"),
+      (raw.replace(old="\"budget\":1", new="\"budget\":0"), "invalid_policy"),
+    ] {
+    for
+      error in [
+        @moon-settle.reconcile_json(input),
+        @moon-settle.pair_counts_json(input),
+        @moon-settle.read_request(input),
+      ] {
+      assert_true(
+        error.has_prefix("{\"error\":") &&
+        error.contains("\"code\":\"\{code}\""),
+        msg=error,
+      )
+    }
+  }
+  assert_true(
+    @moon-settle.reconcile_json(raw, focus="absent").contains(
+      "\"code\":\"invalid_focus\"",
+    ),
+  )
+  assert_true(
+    @moon-settle.pair_counts_json(
+      raw.replace(old="\"max_parts\":1", new="\"max_parts\":2"),
+    ).contains("\"code\":\"count_scope\""),
+  )
+}

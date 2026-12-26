@@ -25,6 +25,13 @@ for (const hash of ['', '#en']) {
   const check = (step, fixed, count, match) => {
     assert.deepEqual(errors,[]);
     assert.equal(el('meter').value,step);
+    const total=[6,6,2,1][step-1];
+    assert.equal(parseInt(el('count').textContent,10),total);
+    const rows=Array.from(el('count-grid').rows);
+    assert.equal(rows.length,4);
+    for(const row of rows)
+      assert.equal(Array.from(row.cells).slice(1).reduce((n,cell)=>n+Number(cell.textContent),0),total);
+    assert.equal(rows[2].cells[3].textContent,step===4?'1':step===3?'1':'2');
     assert.equal(el('facts').children.length,Math.max(0,step-2));
     assert.equal(el('views').children.length,count);
     assert.equal(d.querySelectorAll('#views [aria-pressed=true]').length,1);
@@ -48,9 +55,12 @@ for (const hash of ['', '#en']) {
   click('back');
   assert.equal(d.activeElement,el('next'));
   click('next');
+  check(2,1,3,'C03');
   click('lang');
-  assert.equal(dom.window.location.hash,hash?'#zh':'#en');
+  assert.equal(dom.window.location.hash,hash?'#zh/2/1':'#en/2/1');
   assert.equal(d.documentElement.lang,hash?'zh-CN':'en');
+  check(2,1,3,'C03');
+  el('views').lastElementChild.click();
   check(2,1,3,'C02');
   click('next');
   check(3,2,2,'C03');
@@ -76,3 +86,34 @@ assert.deepEqual(Array.from(lab.window.document.querySelectorAll('footer a'),a=>
                  [issue('trial'),issue('integration')]);
 lab.window.close();
 console.log('Trial passed in both languages, including undo, replay and fixed feedback links.');
+
+// Reopening a deep link must never change the receipt set or confuse a count
+// with one of the example plans. Ignore coordinates outside the fixed demo.
+for(const [hash,step,view,expanded] of [['#zh/2/3/counts',2,3,true],
+  ['#en/3/2/counts',3,2,true],['#zh/4/3',4,1,false],['#en/9/1/other',1,1,false]]) {
+  const t=new JSDOM(html,{url:'https://example.invalid/'+hash,runScripts:'dangerously'});
+  const d=t.window.document;
+  assert.equal(d.querySelector('#meter').value,step);
+  assert.equal(d.querySelector('#support').open,expanded);
+  assert.equal(d.querySelector('#reading').hidden,!expanded);
+  assert.equal(d.querySelector('#views').children[view-1].getAttribute('aria-pressed'),'true');
+  if(expanded) {
+    d.querySelector('#lang').click();
+    assert.ok(t.window.location.hash.endsWith('/counts'));
+    d.querySelector('#support summary').click();
+    await new Promise(resolve=>t.window.setTimeout(resolve,1));
+    assert.ok(!t.window.location.hash.endsWith('/counts'));
+  }
+  t.window.close();
+}
+const editor=new JSDOM(readFileSync('dist/moon-settle.html','utf8'),{
+  runScripts:'dangerously',beforeParse(w){w.HTMLElement.prototype.scrollIntoView=()=>{}}
+});
+const doc=editor.window.document;
+Array.from(doc.querySelectorAll('.examples button')).find(b=>b.textContent.includes('部分确定')).click();
+const table=doc.querySelector('.counts table');
+assert.equal(table.tBodies[0].rows.length,4);
+assert.deepEqual(Array.from(table.rows[3].cells,c=>c.textContent),['B03','2','2','2','0']);
+assert.deepEqual(Array.from(table.rows[4].cells,c=>c.textContent),['B04','0','0','0','6']);
+editor.window.close();
+console.log('Restored deep links and compared offline matrix counts.');
