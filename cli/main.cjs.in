@@ -1,0 +1,139 @@
+'use strict';
+const {parseArgs} = require('node:util');
+const {createReadStream, lstatSync} = require('node:fs');
+
+const bridge = (() => {
+  const exports = {};
+  /*__BRIDGE__*/
+  return exports;
+})();
+
+const help = `Local settlement review — Node.js 22+
+  node moon-settle.cjs [--summary | --evidence] [INPUT.json | -]
+  node moon-settle.cjs [--summary | --evidence] --csv BATCHES CREDITS
+                       [--window 3] [--max-parts 3] [--budget 50000]
+
+Read a request or a saved {input,output} bundle. Recompute from input only.
+Use - for stdin once. CSV options apply only to the two-table mode.
+UTF-8 only. Max 2 MiB of JSON or 1 MiB per CSV. Local regular files only.
+Default output includes IDs and totals. --summary prints status counts only.
+--evidence emits a fresh bundle including the original business data.
+Exit codes: 0 all unique, 1 review required, 2 invalid input, 3 runtime failure.
+`;
+
+class InputError extends Error {
+  constructor(error, source, line) {
+    super(error);
+    this.details = {error, source, line};
+  }
+}
+
+function options(args) {
+  const config = {
+    csv: {type:'boolean'}, summary: {type:'boolean'}, evidence: {type:'boolean'},
+    window: {type:'string'}, 'max-parts': {type:'string'}, budget: {type:'string'},
+  };
+  let parsed;
+  try {
+    parsed = parseArgs({args, options:config, allowPositionals:true, tokens:true});
+  } catch {
+    throw new InputError('usage');
+  }
+  const {values: flags, positionals: paths, tokens} = parsed;
+  const names = tokens.filter(t => t.kind === 'option').map(t => t.name);
+  if (new Set(names).size !== names.length || (flags.summary && flags.evidence)
+    || (flags.csv ? paths.length !== 2 : paths.length > 1)
+    || paths.filter(p => p === '-').length > 1) throw new InputError('usage');
+  const policy = ['window', 'max-parts', 'budget'].map((key, i) => {
+    const raw = flags[key];
+    if (raw === undefined) return [3, 3, 50000][i];
+    if (!flags.csv || !/^(0|[1-9][0-9]{0,5})$/.test(raw)
+      || Number(raw) < [0,1,1][i] || Number(raw) > [365,6,200000][i]) {
+      throw new InputError('invalid_policy');
+    }
+    return Number(raw);
+  });
+  return {flags, paths, policy};
+}
+
+// Enforce a byte cap during reads as well as before opening a file. Limit
+// stdin in the same way. The decoder accepts a leading UTF-8 BOM.
+async function read(path, source) {
+  const limit = source === 'json' ? 2097152 : 1048576;
+  const chunks = [];
+  let total = 0;
+  try {
+    if (path === '-') {
+      if (process.stdin.isTTY) throw new InputError('usage');
+    } else {
+      const windowsDrive = process.platform === 'win32' && /^[a-z]:[\\/]/i.test(path);
+      if (/^[\\/]{2}/.test(path) || (!windowsDrive && /^[a-z][a-z0-9+.\-]*:/i.test(path))) {
+        throw new InputError('local_file_required', source);
+      }
+      const stat = lstatSync(path);
+      if (!stat.isFile()) throw new InputError('local_file_required', source);
+      if (stat.size > limit) throw new InputError('too_large', source);
+    }
+    const stream = path === '-' ? process.stdin : createReadStream(path);
+    for await (const bytes of stream) {
+      total += bytes.length;
+      if (total > limit) throw new InputError('too_large', source);
+      chunks.push(bytes);
+    }
+  } catch (e) {
+    if (e instanceof InputError) throw e;
+    throw new InputError('read_failed', source);
+  }
+  try {
+    return new TextDecoder('utf-8', {fatal:true}).decode(Buffer.concat(chunks));
+  } catch {
+    throw new InputError('invalid_utf8', source);
+  }
+}
+
+// The bridge may mention business IDs in a diagnostic. Never forward that
+// text, file paths, argv or traces to logs. Preserve only a safe row number.
+function checkRequest(raw, csv) {
+  const input = JSON.parse(raw);
+  if (!input.error) return input;
+  const pos = /^(batches|credits): line (\d+):/.exec(input.error);
+  throw new InputError(csv ? 'invalid_csv' : 'invalid_request',
+    pos ? pos[1] : csv ? 'csv' : 'json', pos ? Number(pos[2]) : undefined);
+}
+
+async function main(args) {
+  if (args.length === 1 && args[0] === '--help') {
+    process.stdout.write(help);
+    return;
+  }
+  const {paths, flags, policy} = options(args);
+  // MoonBit sees the original text before JS can discard duplicate keys
+  // or round numeric tokens. Never evaluate a supplied output field.
+  const raw = flags.csv
+    ? bridge.readCsv(await read(paths[0], 'batches'), await read(paths[1], 'credits'), ...policy)
+    : bridge.readRequest(await read(paths[0] ?? '-', 'json'));
+  const input = checkRequest(raw, flags.csv);
+  const output = JSON.parse(bridge.settle(raw));
+  const counts = {unique:0, ambiguous:0, impossible:0, limit:0};
+  if (!Array.isArray(output.reports) || !output.reports.length) throw new Error();
+  for (const report of output.reports) {
+    if (!Object.hasOwn(counts, report.status)) throw new Error();
+    counts[report.status]++;
+  }
+  const pass = counts.unique === output.reports.length;
+  process.exitCode = pass ? 0 : 1;
+  if (flags.summary) {
+    const items = Object.entries(counts).map(([k,v]) => k + '=' + v).join(' ');
+    process.stdout.write((pass ? 'UNIQUE ' : 'REVIEW ') + items + '\n');
+  } else {
+    const value = flags.evidence ? {input, output} : output;
+    process.stdout.write(JSON.stringify(value) + '\n');
+  }
+}
+
+process.stdout.on('error', () => { process.exitCode = 3; });
+main(process.argv.slice(2)).catch(error => {
+  const invalid = error instanceof InputError;
+  process.exitCode = invalid ? 2 : 3;
+  process.stdout.write(JSON.stringify(invalid ? error.details : {error:'runtime_failure'}) + '\n');
+});
