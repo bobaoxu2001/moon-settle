@@ -9,13 +9,14 @@ const bridge = (() => {
 })();
 
 const help = `Local settlement review — Node.js 22+
-  node moon-settle.cjs [--summary | --evidence] [INPUT.json | -]
-  node moon-settle.cjs [--summary | --evidence] --csv BATCHES CREDITS
+  node moon-settle.cjs [--summary | --evidence | --focus-row N] [INPUT.json | -]
+  node moon-settle.cjs [--summary | --evidence | --focus-row N] --csv BATCHES CREDITS
                        [--window 3] [--max-parts 3] [--budget 50000]
 
 Read a request or a saved {input,output} bundle. Recompute from input only.
 Use - for stdin once. CSV options apply only to the two-table mode.
 UTF-8 only. Max 2 MiB of JSON or 1 MiB per CSV. Local regular files only.
+Use --focus-row N to challenge a variable group by input batch number (1-based).
 Default output includes IDs and totals. --summary prints status counts only.
 --evidence emits a fresh bundle including the original business data.
 Exit codes: 0 all unique, 1 review required, 2 invalid input, 3 runtime failure.
@@ -30,7 +31,7 @@ class InputError extends Error {
 
 function options(args) {
   const config = {
-    csv: {type:'boolean'}, summary: {type:'boolean'}, evidence: {type:'boolean'},
+    'focus-row': {type:'string'}, csv: {type:'boolean'}, summary: {type:'boolean'}, evidence: {type:'boolean'},
     window: {type:'string'}, 'max-parts': {type:'string'}, budget: {type:'string'},
   };
   let parsed;
@@ -44,6 +45,10 @@ function options(args) {
   if (new Set(names).size !== names.length || (flags.summary && flags.evidence)
     || (flags.csv ? paths.length !== 2 : paths.length > 1)
     || paths.filter(p => p === '-').length > 1) throw new InputError('usage');
+  if (flags['focus-row'] !== undefined &&
+    (flags.summary || flags.evidence || !/^[1-9][0-9]{0,2}$/.test(flags['focus-row']))) {
+    throw new InputError('usage');
+  }
   const policy = ['window', 'max-parts', 'budget'].map((key, i) => {
     const raw = flags[key];
     if (raw === undefined) return [3, 3, 50000][i];
@@ -113,7 +118,12 @@ async function main(args) {
     ? bridge.readCsv(await read(paths[0], 'batches'), await read(paths[1], 'credits'), ...policy)
     : bridge.readRequest(await read(paths[0] ?? '-', 'json'));
   const input = checkRequest(raw, flags.csv);
-  const output = JSON.parse(bridge.settle(raw));
+  // Refer to a batch by position so its ID stays out of command history.
+  const row = flags['focus-row'];
+  if (row && Number(row) > input.batches.length) throw new InputError('invalid_row');
+  const output = JSON.parse(row
+    ? bridge.illustrate(raw, input.batches[Number(row)-1].id)
+    : bridge.settle(raw));
   const counts = {unique:0, ambiguous:0, impossible:0, limit:0};
   if (!Array.isArray(output.reports) || !output.reports.length) throw new Error();
   for (const report of output.reports) {

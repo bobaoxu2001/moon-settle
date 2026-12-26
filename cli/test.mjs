@@ -63,6 +63,19 @@ try {
   assert.deepEqual(JSON.parse(run(['--csv','-','credits.csv','--max-parts=2'], '\ufeff'+batches.replace(/\r?\n/g,'\r\n'), 0)), out);
   assert.equal(JSON.parse(run([...csv,'--max-parts','1'], '', 1)).reports[0].status, 'impossible');
   assert.equal(JSON.parse(run([...csv,'--budget','1'], '', 1)).reports[0].status, 'limit');
+  const partial = JSON.parse(run(['--evidence'], fixture('partial.json'), 1));
+  assert.deepEqual(partial.output.reports[0].stability, ['variable','variable','variable','forced']);
+  const reviewed = JSON.parse(fixture('reviewed.json'));
+  const replayed = JSON.parse(run(['--evidence'], JSON.stringify({...partial,input:reviewed}), 0));
+  assert.deepEqual(replayed.input.links, reviewed.links);
+  assert.equal(replayed.output.reports[0].status,'unique');
+  invalid([],JSON.stringify({...reviewed,links:[...reviewed.links,reviewed.links[0]]}),'invalid_request');
+  const alt = JSON.parse(run(['--focus-row','3'],fixture('partial.json'),1)).reports[0];
+  assert.deepEqual(alt.plans[0],partial.output.reports[0].plans[0]);
+  assert.ok(alt.diagnosis.batches.includes('B03'));
+  invalid(['--focus-row','0'],json,'usage');
+  invalid(['--focus-row','256'],json,'invalid_row');
+  invalid(['--focus-row','1','--summary'],json,'usage');
   const mixed = structuredClone(request);
   for (const id of ['1','2']) {
     mixed.batches.push({...request.batches[0], id:'X'+id, account:'PRIVATE'});

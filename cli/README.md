@@ -29,6 +29,20 @@ because its solution requires both splitting and merging.
   The CLI caps JSON at 2 MiB and each CSV at 1 MiB. The engine also enforces its text and row limits.
   Keep all related rows together. Splitting an account across runs can hide alternative matches.
 
+## Challenge a proposed match
+
+Run `node dist/moon-settle.cjs --focus-row 3 examples/partial.json`. The first
+two default plans agree on B03, but another legal plan changes it to C02.
+The exit status is still 1. The argument is the one-based batch position in
+the input, excluding the CSV header. This keeps real IDs out of shell history.
+For a group marked `variable`, the second plan must change that group. A
+fixed or unproven group carries no such guarantee. Focus is a display choice,
+so it cannot be combined with summary or evidence export.
+
+Run `node dist/moon-settle.cjs --summary examples/reviewed.json` to check
+the same ledger with two synthetic facts. Those conditions force one plan.
+An agent should never add rules just to obtain a successful exit status.
+
 ## Results and privacy
 
 | Exit | Meaning | Action |

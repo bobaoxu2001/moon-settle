@@ -10,8 +10,8 @@ const template = readFileSync('web/index.html', 'utf8');
 const marker = '/*__MOONBIT_BUNDLE__*/';
 assert.equal(template.split(marker).length, 2);
 assert.doesNotMatch(code, /<\/script|\brequire\s*\(/i);
-const bundle = 'const {settle, readRequest, readCsv} = (() => { const exports = {};\n' + code + '\nreturn exports; })();';
-const {settle, readRequest, readCsv} = runInNewContext(bundle + '\n({settle, readRequest, readCsv})', {}, {timeout: 5000});
+const bundle = 'const {settle, readRequest, readCsv, illustrate} = (() => { const exports = {};\n' + code + '\nreturn exports; })();';
+const {settle, readRequest, readCsv, illustrate} = runInNewContext(bundle + '\n({settle, readRequest, readCsv, illustrate})', {}, {timeout: 5000});
 const input = {
   batches: [{id:'S1', account:'shop', currency:'USD', day:0, gross:'100', fee:'1', refund:'9'}],
   credits: ['60','30'].map((amount,i) => ({id:'C'+i, account:'shop', currency:'USD', day:1, amount})),
@@ -36,6 +36,18 @@ assert.equal(trap.status, 'unique');
 assert.deepEqual(trap.plans[0].find(g=>g.batches.includes('B01')).credits, ['C02','C03']);
 assert.equal(JSON.parse(settle(JSON.stringify({...ledger,max_parts:1}))).reports[0].status,'impossible');
 assert.match(JSON.parse(readCsv(fixture('credits.csv'), fixture('batches.csv'),3,2,50000)).error,/line 1/);
+const partial = fixture('partial.json');
+const [base] = JSON.parse(settle(partial)).reports;
+assert.deepEqual(base.stability, ['variable','variable','variable','forced']);
+assert.deepEqual(base.plans[0][2], base.plans[1][2]);
+const [target] = JSON.parse(illustrate(partial,'B03')).reports;
+assert.deepEqual(target.plans[0],base.plans[0]);
+assert.ok(target.diagnosis.batches.includes('B03'));
+assert.deepEqual(target.plans[1].find(g => g.batches.includes('B03')).credits,['C02']);
+const reviewed = JSON.parse(fixture('reviewed.json'));
+const reopened = readRequest(JSON.stringify({input:reviewed,output:{reports:[base]}}));
+assert.deepEqual(JSON.parse(reopened), reviewed);
+assert.equal(JSON.parse(settle(reopened)).reports[0].status,'unique');
 mkdirSync('dist', {recursive:true});
 const license = readFileSync('LICENSE', 'utf8');
 const notice = '<!-- MoonBit core, Copyright 2025 International Digital Economy Academy.\n' + license + '\n-->';

@@ -148,3 +148,51 @@ test "stability challenges must continue after the first dead branch" {
     }
   }
 }
+
+///|
+/// An untested group can be shared by two witnesses yet become forced
+/// only after proving that excluding it makes full coverage impossible.
+test "a forced merge needs an exhaustive exclusion proof" {
+  let bs = [batch("B0", 1L), batch("B1", 1L), batch("B2", 3L), batch("B3", 4L)]
+  let cs = [
+    credit("C0", 1L),
+    credit("C1", 2L),
+    credit("C2", 3L),
+    credit("C3", 3L),
+  ]
+  let r = report_for(bs, cs, policy)
+  assert_true(r.status == Ambiguous && r.audit_steps > 0)
+  assert_eq(r.plans[0][0].batches, ["B0", "B1"])
+  assert_eq(r.stability, ["forced", "variable", "variable"])
+  let tight = report_for(bs, cs, { ..policy, budget: r.steps, })
+  assert_eq(tight.plans, r.plans)
+  assert_eq(tight.stability, ["unknown", "variable", "variable"])
+}
+
+///|
+test "requesting a different witness keeps all other conclusions" {
+  let a = [batch("a", 4L), batch("b", 4L), batch("c", 4L)]
+  let b = [credit("x", 4L), credit("y", 4L), credit("z", 4L)]
+  for facts in [[], [fact("a", "z", false)]] {
+    guard @moon-settle.reconcile(a, b, policy, links=facts) is Ok([base]) else {
+      fail("bad baseline")
+    }
+    for i, g in base.plans[0] {
+      let focus = g.batches[0]
+      guard @moon-settle.reconcile(a, b, policy, links=facts, focus~) is Ok([r]) else {
+        fail("bad focus")
+      }
+      assert_eq(r.plans[0], base.plans[0])
+      assert_eq(r.stability, base.stability)
+      assert_eq(r.steps, base.steps)
+      assert_eq(r.audit_steps, base.audit_steps)
+      assert_eq(r.stability[i], "variable")
+      assert_true(
+        !r.plans[1].contains(g) && r.diagnosis.batches.contains(focus),
+      )
+      assert_true(
+        @moon-settle.verify_plan(a, b, policy, r.plans[1], links=facts) is Ok(_),
+      )
+    }
+  }
+}

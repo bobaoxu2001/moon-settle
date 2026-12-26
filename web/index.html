@@ -19,12 +19,12 @@
     h2 {font-size:18px}
     h3 {font-size:15px}
     small,.note,.hint,dt,footer,.steps,label {color:var(--muted); font-size:13px}
-    button,input {font:inherit; color:inherit}
+    button,input,select {font:inherit; color:inherit}
     button {border:1px solid var(--edge); background:white; border-radius:7px; padding:6px 12px; cursor:pointer}
     button:hover:not(:disabled) {background:#e8f5f2; border-color:#82bcb1}
     button:disabled {cursor:default; opacity:.55}
     button:active:not(:disabled) {transform:translateY(1px)}
-    button:focus-visible,input:focus,summary:focus-visible {outline:3px solid #41a6df; outline-offset:1px}
+    button:focus-visible,input:focus,select:focus,summary:focus-visible {outline:3px solid #41a6df; outline-offset:1px}
     button svg {vertical-align:-3px; margin-right:6px}
     .wrap {width:min(1400px,95%); margin:auto}
     header {background:var(--ink); color:white; padding:16px 0}
@@ -96,6 +96,43 @@
     .explain {background:#ebf8f3; color:#155f51}
     .explain.review,.message:not(.error) {color:#774303; background:var(--cream)}
     .explain p + p {margin-top:5px}
+    #proof {border:1px solid var(--edge); border-radius:9px; padding:12px; background:var(--soft); scroll-margin-top:14px}
+    #proof summary {font-size:14px}
+    #proof-count {font-weight:500; margin-left:6px; font-size:13px}
+    .pickers {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:10px 0}
+    select {display:block; max-width:100%; width:100%; border:1px solid #cadae0; border-radius:5px; margin-top:4px; padding:8px 4px; font-size:14px; background:white; color:var(--ink)}
+    .proof-actions {display:flex; flex-wrap:wrap; align-items:center; gap:7px}
+    .proof-actions button {font-size:13px; padding:6px 10px}
+    #proof-undo {margin-left:auto}
+    #proof-notice {color:var(--amber); overflow-wrap:anywhere}
+    #proof-status .relation {display:block; color:var(--ink); margin-top:4px}
+    #proof-result {padding-left:0; text-align:left}
+    #proof-list,.groups {max-height:350px; overflow:auto; scrollbar-gutter:stable}
+    .rule,.finding {display:flex; align-items:center; gap:9px; padding:7px 2px; font-size:13px}
+    .rule {border-bottom:1px solid var(--edge)}
+    .rule .subtle {flex:none; margin-left:auto}
+    .rule b,.finding b {flex:none; font-size:12px; font-weight:620; border-radius:5px; padding:3px 7px}
+    .must,.forced {background:var(--light); color:var(--green)}
+    .deny,.variable {background:var(--cream); color:var(--amber)}
+    .unknown {background:#e6ecef; color:#3e5766}
+    .relation {min-width:0; overflow-wrap:anywhere; font:13px/1.5 var(--mono)}
+    .finding + .finding {border-top:1px dashed var(--edge)}
+    .finding .num {color:var(--muted); margin-left:auto; font:12px var(--mono)}
+    .relation small {display:block; font:12px/1.5 system-ui; color:var(--amber)}
+    .finding.expandable {display:grid; grid-template-columns:max-content minmax(0,1fr) max-content; align-items:start}
+    .expandable .num {padding-top:3px}
+    .another {font:600 12px/1.5 system-ui; padding:3px 7px; margin-top:4px; color:var(--green); border-color:#bee0d8}
+    .another::after {content:" ▾"}
+    .another[aria-expanded="true"]::after {content:" ▴"}
+    .alternative {grid-column:1/-1; padding:9px 10px; border-radius:7px; background:var(--soft); color:var(--muted); font-size:12px}
+    .alternative p {margin-bottom:5px}
+    .alternative-row {display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; align-items:baseline; padding:5px 0; border-top:1px solid var(--edge); color:var(--ink)}
+    .alternative-row strong {font:600 13px var(--mono); margin-left:auto}
+    .alternative-row.selected {color:var(--green)}
+    .audit {margin:14px 0 10px}
+    .audit h4 {margin:0}
+    .groups {position:relative; margin:3px 0}
+    .conditional {font-size:13px; margin-top:7px; color:var(--green)}
     .plan {border:1px solid var(--edge); border-radius:10px; padding:12px; margin:12px 0}
     figcaption,.legend {display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; color:var(--muted)}
     figcaption {margin-bottom:8px}
@@ -104,6 +141,7 @@
     .rail {display:flex; flex-direction:column; justify-content:space-around; min-width:0}
     .node {border:1px solid #b0d9d1; background:#f1fcf8; border-radius:7px; padding:4px 8px; height:51px; min-width:0; color:#115c53}
     .node.swap {border-color:#e6bd7a; background:#fff9ed; color:var(--amber)}
+    .node.pending {border-color:#c1cfd5; background:#f4f7f9; color:#445f6b}
     .identity {display:flex; gap:6px; justify-content:space-between; font-size:12px}
     .identity span,.node b {overflow:hidden; white-space:nowrap; text-overflow:ellipsis; unicode-bidi:isolate}
     .identity small {font:12px/1.6 var(--mono); white-space:nowrap}
@@ -133,7 +171,9 @@
       .tools {gap:6px}
       .tools button {padding:5px 9px}
       .local {font-size:12px; width:100%}
-      .file-grid {grid-template-columns:minmax(0,1fr)}
+      .file-grid,.pickers {grid-template-columns:minmax(0,1fr)}
+      #proof {padding:10px}
+      .finding .num {display:none}
       .tools button svg {display:none}
       .examples {margin:14px 0 11px; gap:5px}
       .examples span {width:100%}
@@ -185,7 +225,7 @@
           <input id="csv-credits" type="file" accept=".csv,text/csv">
         </div>
       </div>
-      <p class="note">每张表采用 UTF-8 编码，最多 1 MiB 且不超过 524,288 个 UTF-16 编码单元。两表合计 1–256 条记录。只有校验通过才会替换当前输入。</p>
+      <p class="note">每张表采用 UTF-8 编码，最多 1 MiB 且不超过 524,288 个 UTF-16 编码单元。两表合计 1–256 条记录。校验通过后替换当前流水并清空凭证规则。</p>
       <div class="actions">
         <small id="csv-policy"></small>
         <button id="csv-load" class="primary">导入并核对 →</button>
@@ -225,6 +265,24 @@
           <small>编辑单元格后按 Ctrl / ⌘ + Enter</small>
           <button id="run" class="primary">运行核对 →</button>
         </div>
+        <details id="proof">
+          <summary>凭证复核 <span id="proof-count"></span></summary>
+          <p class="note">根据原始回单或结算明细选择一对记录。确认或排除只约束这一对，其他拆合仍可尝试。每对限一条，最多 256 条。</p>
+          <div class="pickers">
+            <label>结算批次<select id="proof-batch"></select></label>
+            <label>同账户、同币种的入账<select id="proof-credit"></select></label>
+          </div>
+          <div class="proof-actions">
+            <button id="require-link" class="primary">确认关联</button>
+            <button id="exclude-link">排除关联</button>
+            <button id="proof-undo" class="subtle">撤销上一步</button>
+          </div>
+          <p id="proof-status" class="note" role="status"></p>
+          <p id="proof-notice" class="note" role="status" hidden></p>
+          <div id="proof-list"></div>
+          <button id="proof-result" class="subtle" hidden></button>
+          <p class="note">规则变更后立即重算，导出证据时一并保存。修改编号、账户、币种或删除行会移除该行的规则并清空撤销记录。</p>
+        </details>
       </section>
       <section class="panel" id="result" aria-label="核对结果">
         <div class="heading"><h2>核对结果</h2><small id="summary"></small></div>
@@ -298,6 +356,13 @@
           batches: [batch("B01", 1, "10000"), batch("B02", 2, "6000"), batch("B03", 2, "4000")],
           credits: [credit("C01", 3, "10000"), credit("C02", 1, "6000"), credit("C03", 1, "4000")],
           max_parts: 2
+        },
+        {
+          name: "部分确定", title: "两份方案相同的地方，一定可靠吗？",
+          prompt: "三笔 5,000 分的入账有六种排法，只有 8,100 分的归属固定。试着模拟回单确认 B01 对应 C01，再看哪些组仍可变。",
+          batches: ["5000","5000","5000","8100"].map((amount,i) => batch("B0" + (i+1),1,amount)),
+          credits: ["5000","5000","5000","8100"].map((amount,i) => credit("C0" + (i+1),1,amount)),
+          max_parts: 1
         }
       ];
       const settings = ["window", "max_parts", "budget"];
@@ -317,8 +382,119 @@
       const net = row => String(BigInt(row.gross) - BigInt(row.refund) - BigInt(row.fee));
       let current = 0, imported = null, dirty = false, evidence = null;
       let revision = 0;
+      let links = [], history = [];
+      const bindings = new WeakMap();
+      const pickBatch = el("proof-batch"), pickCredit = el("proof-credit");
+      function proofNotice(message) {
+        el("proof-notice").textContent = message;
+        el("proof-notice").hidden = !message;
+      }
+      // A rule belongs to the validated row that supplied its ID. A reused
+      // identifier must never inherit a rule from an edited or deleted row.
+      function invalidateRow(row, kind) {
+        const id = bindings.get(row);
+        if (id === undefined) return;
+        bindings.delete(row);
+        history = [];
+        const before = links.length;
+        const key = kind === "batches" ? "batch" : "credit";
+        links = links.filter(link => link[key] !== id);
+        if (links.length < before) {
+          el("proof").open = true;
+          proofNotice("记录身份已变化，已移除与 " + id + " 相关的 " + (before - links.length) + " 条规则。");
+        }
+        renderRules();
+      }
+      function relation(batches,credits) {
+        const pair = make("span",undefined,"relation");
+        for (const [i,ids] of [batches,credits].entries()) {
+          if (i) pair.append(" → ");
+          ids.forEach((id,j) => {
+            if (j) pair.append(" + ");
+            pair.append(make("bdi",id));
+          });
+        }
+        return pair;
+      }
+      function renderRules() {
+        el("proof-count").textContent = links.length + " 条规则";
+        el("proof-undo").disabled = !history.length;
+        const list = el("proof-list");
+        list.replaceChildren();
+        links.forEach((link,index) => {
+          const item = make("div",undefined,"rule");
+          const remove = make("button","移除","subtle");
+          remove.setAttribute("aria-label","移除 " + link.batch + " 与 " + link.credit + " 的规则");
+          remove.onclick = () => replaceRules(links.filter((_,i) => i !== index));
+          item.append(make("b",link.required ? "确认" : "排除",link.required ? "must" : "deny"),
+            relation([link.batch],[link.credit]), remove);
+          list.append(item);
+        });
+      }
+      function replaceRules(next, undo = false) {
+        if (!undo) {
+          history.push(links);
+          if (history.length > 256) history.shift();
+        }
+        links = next;
+        proofNotice("");
+        renderRules();
+        run();
+      }
+      function updateLinkButtons() {
+        const batch = pickBatch.value, credit = pickCredit.value;
+        const existing = links.find(link => link.batch === batch && link.credit === credit);
+        const full = links.length >= 256;
+        el("require-link").disabled = el("exclude-link").disabled =
+          !evidence || !batch || !credit || !!existing || full;
+        el("proof-status").textContent = !evidence ? "请先完成一次有效核对。"
+          : existing ? "这对记录已有规则。如需更改，请先移除原规则。"
+          : full ? "已达 256 条上限。"
+          : pickBatch.disabled ? "没有结算批次可选。"
+          : batch && pickCredit.disabled ? "该账户和币种下没有入账。"
+          : credit ? "请核对编号，仅在有凭证依据时确认或排除。"
+          : "选择两笔记录后可添加规则。";
+        if (batch && credit) el("proof-status").append(relation([batch],[credit]));
+      }
+      function fillChoices(select, placeholder, rows) {
+        const first = make("option",placeholder);
+        first.value = "";
+        select.replaceChildren(first);
+        select.disabled = !rows.length;
+        for (const row of rows) {
+          const amount = select === pickBatch ? net(row) : row.amount;
+          const option = make("option",row.id + " · " + format(amount) + " " + row.currency
+            + " · D" + row.day + " · " + row.account);
+          option.value = row.id;
+          select.append(option);
+        }
+      }
+      function refreshCredits() {
+        const batch = evidence?.input.batches.find(row => row.id === pickBatch.value);
+        const rows = batch ? evidence.input.credits.filter(row =>
+          row.account === batch.account && row.currency === batch.currency) : [];
+        fillChoices(pickCredit, batch ? "选择入账" : "请先选择批次", rows);
+        updateLinkButtons();
+      }
+      function refreshChoices() {
+        fillChoices(pickBatch,"选择批次",evidence?.input.batches || []);
+        refreshCredits();
+      }
+      pickBatch.onchange = refreshCredits;
+      pickCredit.onchange = updateLinkButtons;
+      for (const [id,required] of [["require-link",true],["exclude-link",false]]) {
+        el(id).onclick = () => {
+          const link = {batch:pickBatch.value,credit:pickCredit.value,required};
+          replaceRules([...links,link]);
+          el("proof-list").scrollTop = el("proof-list").scrollHeight;
+        };
+      }
+      el("proof-undo").onclick = () => { if (history.length) replaceRules(history.pop(),true); };
+      el("proof-result").onclick = () => el("result").scrollIntoView();
       function clearReport() {
         evidence = null;
+        el("proof-result").hidden = true;
+        refreshChoices();
         el("export").disabled = true;
         el("save-input").disabled = true;
         el("reports").replaceChildren();
@@ -345,6 +521,8 @@
           if (!["id", "account", "currency"].includes(key)) {
             field.inputMode = "numeric";
             field.className = "num";
+          } else {
+            field.addEventListener("input", () => invalidateRow(row,kind));
           }
           row.insertCell().append(field);
         }
@@ -361,7 +539,7 @@
         }
         const remove = make("button", "×", "remove");
         remove.setAttribute("aria-label", "删除此行");
-        remove.onclick = () => { row.remove(); changed(); };
+        remove.onclick = () => { invalidateRow(row,kind); row.remove(); changed(); };
         row.insertCell().append(remove);
         return row;
       }
@@ -416,6 +594,7 @@
             return item;
           });
         }
+        if (links.length) data.links = links;
         return {...data,...readPolicy()};
       }
       function svgElement(tag, attributes) {
@@ -425,7 +604,7 @@
       }
       // Pin IDs to the same vertical order across witnesses. Each curve
       // represents one actual batch-credit edge, including splits and merges.
-      function planView(groups, index, source, review) {
+      function planView(groups, index, source, review, fixed) {
         const figure = make("figure", undefined, "plan");
         const caption = make("figcaption");
         caption.append(make("strong", "方案 " + (index + 1)), make("span", groups.length + " 组对应关系"));
@@ -442,7 +621,8 @@
           let n = 0;
           for (const [id, row] of entries) {
             positions[kind].set(id, (n++ + 0.5) * height / entries.size);
-            const box = make("div", undefined, "node" + (review[kind].has(id) ? " swap" : ""));
+            const style = review[kind].has(id) ? " swap" : fixed && !fixed[kind].has(id) ? " pending" : "";
+            const box = make("div", undefined, "node" + style);
             const ids = make("div", undefined, "identity");
             ids.append(make("span",id), make("small","D" + row.day));
             const qty = format(kind === "batches" ? net(row) : row.amount);
@@ -461,7 +641,7 @@
             for (const cid of group.credits) {
               const y2 = positions.credits.get(cid);
               const changed = review.batches.has(id) || review.credits.has(cid);
-              const color = changed ? "#bc7114" : "#15927c";
+              const color = changed ? "#bc7114" : fixed && !fixed.batches.has(id) ? "#738c98" : "#15927c";
               const d = "M0 " + y1 + " C45 " + y1 + " 55 " + y2 + " 99 " + y2;
               for (const [stroke, width] of [["white",6],[color,2.4]]) {
                 svg.append(svgElement("path", {d, stroke, fill:"none", "stroke-width":width,
@@ -516,7 +696,8 @@
           window: "累计金额不符合到账时间约束。标记的两笔记录用于定位时间分界。",
           amount: "标记的记录没有符合约束的金额组合。请核对净额、拆合笔数与到账日期。",
           conflict: "这些记录的金额、日期或数量互相冲突，无法同时配平。请按编号核对缺失或重复的流水。",
-          ambiguous: "至少有两种完整方案。琥珀色标出这两份方案的差异。其他记录也可能有别的配法，请凭原始凭证确认。",
+          ambiguous: "示意图仅展示两种完整方案。绿色是已证实的固定组，琥珀色是两图的差异，灰色是两图相同但仍需复核的部分。",
+          evidence: "应用凭证规则后无法配平。请对照回单检查确认或排除的关联，同时核对金额、日期和拆合限制。",
           budget: "步数用尽，无法得出结论。可适当提高上限或收窄有凭证依据的日期范围。",
           unique: "在当前约束下，只有一种方案能用完这组的每一笔流水。"
         };
@@ -529,6 +710,79 @@
           }
         }
         return block;
+      }
+      // Request an extra witness only when the two displayed plans agree.
+      // Keep it local to the disclosure, separate from the exported result.
+      let alternativeId = 0;
+      function addAlternative(item, pair, batchId, report, input) {
+        const button = make("button","查看另一配法","another");
+        const panel = make("div",undefined,"alternative");
+        panel.id = "alternative-" + (++alternativeId);
+        panel.hidden = true;
+        button.setAttribute("aria-controls",panel.id);
+        button.setAttribute("aria-expanded","false");
+        button.setAttribute("aria-label","查看另一配法 · 批次 " + batchId);
+        button.onclick = () => {
+          const open = panel.hidden;
+          panel.hidden = !open;
+          button.setAttribute("aria-expanded",String(open));
+          button.textContent = open ? "收起另一配法" : "查看另一配法";
+          button.setAttribute("aria-label",button.textContent + " · 批次 " + batchId);
+          if (!open) return;
+          if (!panel.hasChildNodes()) {
+            try {
+              if (typeof illustrate !== "function") throw new Error("此版本暂不支持展示额外方案，请使用新版离线页面。");
+              const result = JSON.parse(illustrate(JSON.stringify(input),batchId));
+              if (result.error) throw new Error(result.error);
+              const example = result.reports.find(r => r.account === report.account && r.currency === report.currency);
+              const changed = new Set(example?.diagnosis?.batches);
+              const groups = example?.plans?.[1]?.filter(g => g.batches.some(id => changed.has(id)));
+              const selected = groups?.find(g => g.batches.includes(batchId));
+              if (!selected) throw new Error("未找到该批次的另一配法。");
+              panel.append(make("p","条件和步数上限不变。仅列出相对方案 1 改变的组合及金额，其余组保持原样。"));
+              for (const group of [selected,...groups.filter(g => g !== selected)]) {
+                const row = make("div",undefined,"alternative-row" + (group === selected ? " selected" : ""));
+                row.append(relation(group.batches,group.credits),make("strong","金额 " + format(group.amount)));
+                panel.append(row);
+              }
+            } catch (err) {
+              panel.textContent = "暂无法展开。" + err.message;
+            }
+          }
+          const list = item.parentElement;
+          if (item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = item.offsetTop;
+        };
+        item.classList.add("expandable");
+        pair.append(button);
+        item.append(panel);
+      }
+      function stabilityView(report, review, fixed, input) {
+        const section = make("section",undefined,"audit");
+        const list = make("div",undefined,"groups");
+        const counts = {forced:0,variable:0,unknown:0};
+        const titles = {forced:"固定",variable:"可变",unknown:"未证实"};
+        report.plans[0].forEach((group,i) => {
+          const mark = report.stability?.[i] ?? "unknown";
+          counts[mark]++;
+          if (mark === "forced") {
+            for (const kind of ["batches","credits"]) group[kind].forEach(id => fixed[kind].add(id));
+          }
+          const pair = relation(group.batches,group.credits);
+          const item = make("div",undefined,"finding");
+          item.append(make("b",titles[mark],mark),pair,make("span",format(group.amount),"num"));
+          if (mark === "variable" && group.batches.every(id => !review.batches.has(id))
+            && group.credits.every(id => !review.credits.has(id))) {
+            pair.append(make("small","两图相同，另有配法"));
+            addAlternative(item,pair,group.batches[0],report,input);
+          }
+          list.append(item);
+        });
+        const head = make("div",undefined,"heading");
+        head.append(make("h4","方案 1 · 逐组复核"),
+          make("small",counts.forced + " 固定 · " + counts.variable + " 可变 · " + counts.unknown + " 未证实"));
+        section.append(head,list,make("p","固定表示所有合法方案都包含这一整组。可变表示已找到不同配法，可对照方案 2 的琥珀色连线或展开查看。","note"));
+        if (counts.unknown) section.append(make("p","步数不足，未证实的组仍需复核。可提高搜索步数上限再试。","note"));
+        return section;
       }
       function showReport(report, input) {
         const card = make("article", undefined, "report");
@@ -544,8 +798,10 @@
             if (review[kind].has(record.id)) el(kind).tBodies[0].rows[i].classList.add("review");
           });
         }
+        const facts = (input.links || []).filter(link => source.batches.has(link.batch));
+        const condition = facts.length ? "凭证条件下 · " : "";
         header.append(make("h3", report.account + " · " + report.currency),
-          make("span", states[report.status][0], "badge " + report.status));
+          make("span", condition + states[report.status][0], "badge " + report.status));
         const totals = make("dl");
         for (const [name, amount] of [["应收", report.expected], ["实收", report.received], ["差额", report.delta]]) {
           const cell = make("div");
@@ -555,9 +811,23 @@
           cell.append(make("dt", name), value);
           totals.append(cell);
         }
-        card.append(header, totals, diagnose(report,diagnosis,source,input.window));
-        report.plans.forEach((groups, i) => card.append(planView(groups,i,source,review)));
-        card.append(make("div", "已搜索 " + format(report.steps) + " 步 · D 表示天数 · 金额为最小货币单位", "steps"));
+        card.append(header);
+        if (facts.length) card.append(make("p","本组结论以录入的 " + facts.length + " 条规则成立为前提。","conditional"));
+        card.append(totals, diagnose(report,diagnosis,source,input.window));
+        const fixed = report.status === "ambiguous" ? {batches:new Set(),credits:new Set()} : null;
+        if (fixed) card.append(stabilityView(report,review,fixed,input));
+        if (facts.length || report.status === "ambiguous") {
+          const jump = make("button",facts.length ? "复查凭证规则 ↑" : "按凭证确认或排除关联 ↑","jump");
+          jump.onclick = () => {
+            el("proof").open = true;
+            pickBatch.focus({preventScroll:true});
+            el("proof").scrollIntoView({block:"center"});
+          };
+          card.append(jump);
+        }
+        report.plans.forEach((groups, i) => card.append(planView(groups,i,source,review,fixed)));
+        const audit = report.status === "ambiguous" ? " · 复核 " + format(report.audit_steps) + " 步" : "";
+        card.append(make("div", "搜索 " + format(report.steps) + " 步" + audit + " · D 表示天数 · 金额为最小货币单位", "steps"));
         el("reports").append(card);
       }
       function run() {
@@ -575,9 +845,17 @@
           if (output.error) throw new Error(output.error);
           if (!output.reports.length) throw new Error("没有可核对的记录。");
           const pending = output.reports.filter(r => r.status !== "unique").length;
-          el("summary").textContent = output.reports.length + " 个分组 · " + pending + " 组待复核";
+          el("summary").textContent = output.reports.length + " 个分组 · " + pending + " 组待复核"
+            + (links.length ? " · 已应用 " + links.length + " 条规则" : "");
+          for (const kind of Object.keys(columns)) {
+            input[kind].forEach((row,i) => bindings.set(el(kind).tBodies[0].rows[i],row.id));
+          }
           output.reports.forEach(report => showReport(report,input));
           evidence = {input,output};
+          if (links.length || output.reports.some(report => report.status === "ambiguous")) el("proof").open = true;
+          el("proof-result").textContent = "查看结果 · " + el("summary").textContent + " ↓";
+          el("proof-result").hidden = false;
+          refreshChoices();
           el("export").disabled = el("save-input").disabled = false;
         } catch (err) {
           const message = err.message.replace("credit: duplicate id:", "银行入账编号重复 ·")
@@ -593,6 +871,11 @@
       function load(index) {
         current = index;
         const example = index === -1 ? imported : examples[index];
+        links = example.links || [];
+        history = [];
+        el("proof").open = !!links.length;
+        proofNotice("");
+        renderRules();
         el("scenario").textContent = example.title ?? "已导入本地记录";
         el("prompt").textContent = example.prompt ?? "已重新计算。修改单元格后可再次运行，原文件不会被更改。";
         el("reset").textContent = index === -1 ? "还原导入" : "还原示例";
@@ -733,6 +1016,7 @@
       };
       document.addEventListener("input", event => {
         if (event.target.type === "file") { el("csv-error").hidden = true; return; }
+        if (event.target.tagName === "SELECT") return;
         feedback("");
         if (settings.includes(event.target.id)) describePolicy();
         changed();
