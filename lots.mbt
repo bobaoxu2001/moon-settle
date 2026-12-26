@@ -12,6 +12,7 @@ fn ordered_lots(
   right : Array[Int32],
   policy : Policy,
   fuel : Fuel,
+  audit : Audit,
 ) -> (Status, Array[Array[Group]], Diagnosis)? {
   if left.length() == right.length() {
     return None
@@ -43,12 +44,17 @@ fn ordered_lots(
       return Some((Impossible, [], affected("amount", rows, split, [center])))
     }
     let count = (amount / unit).to_int()
-    if k > 0 && swap is None {
-      if !fuel.take() {
+    audit.marks.push("forced")
+    if k > 0 {
+      if swap is None && !fuel.take() {
         return Some((Limit, [], reason("budget")))
       }
       if fits(centers[k - 1], lots[pos]) && fits(center, lots[pos - 1]) {
-        swap = Some(k)
+        audit.marks[k - 1] = "variable"
+        audit.marks[k] = "variable"
+        if swap is None {
+          swap = Some(k)
+        }
       }
     }
     let group = [center]

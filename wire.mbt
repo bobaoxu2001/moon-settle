@@ -14,6 +14,8 @@ pub impl ToJson for Report with fn to_json(self) {
     "received": @json.to_json(self.received),
     "delta": @json.to_json(self.delta),
     "steps": @json.to_json(self.steps),
+    "audit_steps": @json.to_json(self.audit_steps),
+    "stability": @json.to_json(self.stability),
     "status": @json.to_json(status),
     "diagnosis": @json.to_json(self.diagnosis),
     "plans": @json.to_json(self.plans),
@@ -93,7 +95,10 @@ fn reject(msg : String) -> String {
 }
 
 ///|
-fn decode_request(raw : String, allow_bundle : Bool) -> Result[Request, String] {
+fn decode_request(
+  raw : String,
+  allow_bundle : Bool,
+) -> Result[(Request, Array[Link]), String] {
   if raw.length() > (if allow_bundle { 2097152 } else { 524288 }) {
     return Err("request too large")
   }
@@ -116,13 +121,34 @@ fn decode_request(raw : String, allow_bundle : Bool) -> Result[Request, String] 
     }
     doc
   }
+  guard parsed is Object(obj) else { return Err("expected a request object") }
+  let links : Array[Link] = []
+  if obj.remove_and_get("links") is Some(value) {
+    guard value is Array(items) && items.length() <= 256 else {
+      return Err("links: expected at most 256 entries")
+    }
+    for i, item in items {
+      guard item is Object(fields) &&
+        fields.length() == 3 &&
+        fields.get("batch") is Some(String(b)) &&
+        fields.get("credit") is Some(String(c)) &&
+        fields.get("required") is Some(True | False) else {
+        return Err("links[\{i}]: expected batch, credit and required")
+      }
+      links.push({
+        batch: b,
+        credit: c,
+        required: fields.get("required") is Some(True),
+      })
+    }
+  }
   if check_shape(parsed) is Some(msg) {
     return Err(msg)
   }
   let input : Request = @json.from_json(parsed) catch {
     _ => return Err("invalid field type, name or integer range")
   }
-  Ok(input)
+  Ok((input, links))
 }
 
 ///|
@@ -137,10 +163,19 @@ fn Request::policy(self : Request) -> Policy {
 pub fn read_request(raw : String) -> String {
   match decode_request(raw, true) {
     Err(msg) => reject(msg)
-    Ok(q) =>
+    Ok((q, links)) =>
       match validate(q.batches, q.credits, q.policy()) {
         Err(msg) => reject(msg)
-        Ok(_) => @json.to_json(q).stringify()
+        Ok(_) => {
+          if check_links(q.batches, q.credits, links) is Err(msg) {
+            return reject(msg)
+          }
+          let doc = @json.to_json(q)
+          if !links.is_empty() && doc is Object(obj) {
+            obj["links"] = @json.to_json(links)
+          }
+          doc.stringify()
+        }
       }
   }
 }
@@ -151,8 +186,8 @@ pub fn read_request(raw : String) -> String {
 pub fn reconcile_json(raw : String) -> String {
   match decode_request(raw, false) {
     Err(msg) => reject(msg)
-    Ok(q) =>
-      match reconcile(q.batches, q.credits, q.policy()) {
+    Ok((q, links)) =>
+      match reconcile(q.batches, q.credits, q.policy(), links~) {
         Err(msg) => reject(msg)
         Ok(reports) => {
           let obj : Json = { "reports": @json.to_json(reports) }

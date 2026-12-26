@@ -27,6 +27,7 @@ fn ordered_pairs(
   split : Int32,
   policy : Policy,
   fuel : Fuel,
+  audit : Audit,
 ) -> (Status, Array[Array[Group]], Diagnosis)? {
   if split * 2 != rows.length() || !pairs_only(rows, policy) {
     return None
@@ -68,13 +69,18 @@ fn ordered_pairs(
       return Some((Limit, [], reason("budget")))
     }
     plan.push(explain(rows, split, [l[i], r[i]]))
-    if i > 0 && swap is None && rows[l[i - 1]].amount == rows[l[i]].amount {
-      if !fuel.take() {
+    audit.marks.push("forced")
+    if i > 0 && rows[l[i - 1]].amount == rows[l[i]].amount {
+      if swap is None && !fuel.take() {
         return Some((Limit, [], reason("budget")))
       }
       if rows[r[i - 1]].day >= rows[l[i]].day &&
         rows[r[i]].day - rows[l[i - 1]].day <= policy.window {
-        swap = Some(i)
+        audit.marks[i - 1] = "variable"
+        audit.marks[i] = "variable"
+        if swap is None {
+          swap = Some(i)
+        }
       }
     }
   }

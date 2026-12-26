@@ -55,6 +55,7 @@ fn covers(
   by_row : Array[Array[Int32]],
   choices : Array[Array[Int32]],
   fuel : Fuel,
+  exclude~ : Int32 = -1,
 ) -> Array[Array[Int32]]? {
   order.sort_by_key(i => (by_row[i].length(), i))
   let used = Array::make(by_row.length(), false)
@@ -75,6 +76,9 @@ fn covers(
       if !fuel.take() {
         return false
       }
+      if option == exclude {
+        continue
+      }
       let members = choices[option]
       if members.any(i => used[i]) {
         continue
@@ -86,7 +90,7 @@ fn covers(
       if !walk(pivot + 1) {
         return false
       }
-      if results.length() == 2 {
+      if (exclude >= 0 && !results.is_empty()) || results.length() == 2 {
         return true
       }
       ignore(path.pop())

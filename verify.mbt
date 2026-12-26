@@ -12,8 +12,12 @@ pub fn verify_plan(
   credits : Array[Credit],
   policy : Policy,
   plan : Array[Group],
+  links~ : Array[Link] = [],
 ) -> Result[Unit, String] {
   if validate(batches, credits, policy) is Err(reason) {
+    return Err(reason)
+  }
+  if check_links(batches, credits, links) is Err(reason) {
     return Err(reason)
   }
   // Separate namespaces allow a bank and processor to reuse the same ID.
@@ -77,6 +81,14 @@ pub fn verify_plan(
     return Err(
       "unassigned rows: batches=\{left.length()}, credits=\{right.length()}",
     )
+  }
+  for i, fact in links {
+    let included = plan.any(g => {
+      g.batches.contains(fact.batch) && g.credits.contains(fact.credit)
+    })
+    if included != fact.required {
+      return Err("links[\{i}]: plan disagrees with evidence")
+    }
   }
   Ok(())
 }

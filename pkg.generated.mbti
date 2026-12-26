@@ -9,13 +9,13 @@ import {
 // Values
 pub fn read_request(String) -> String
 
-pub fn reconcile(Array[Batch], Array[Credit], Policy) -> Result[Array[Report], String]
+pub fn reconcile(Array[Batch], Array[Credit], Policy, links? : Array[Link]) -> Result[Array[Report], String]
 
 pub fn reconcile_json(String) -> String
 
 pub fn validate(Array[Batch], Array[Credit], Policy) -> Result[Unit, String]
 
-pub fn verify_plan(Array[Batch], Array[Credit], Policy, Array[Group]) -> Result[Unit, String]
+pub fn verify_plan(Array[Batch], Array[Credit], Policy, Array[Group], links? : Array[Link]) -> Result[Unit, String]
 
 // Errors
 
@@ -57,6 +57,13 @@ pub(all) struct Group {
   amount : Int64
 }
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Link {
+  batch : String
+  credit : String
+  required : Bool
+}
+
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Policy {
   window : Int32
@@ -73,6 +80,8 @@ pub(all) struct Report {
   received : Int64
   delta : Int64
   steps : Int32
+  audit_steps : Int32
+  stability : Array[String]
   diagnosis : Diagnosis
   status : Status
   plans : Array[Array[Group]]
