@@ -77,6 +77,9 @@ progress{height:7px;accent-color:var(--green);width:60%;margin-left:auto}
 .feed h2{font-size:17px}
 .feed p{font-size:13px;margin-top:4px;max-width:640px}
 .feed a{font-weight:650;font-size:14px}
+.feed .actions{max-width:315px}
+#community-feedback{background:var(--mint);padding:10px 14px;border-radius:8px;text-decoration:none}
+#community-feedback:hover{text-decoration:underline}
 .feed summary{cursor:pointer;color:var(--green);font-size:13px;margin-top:5px;width:fit-content}
 .feed details p{user-select:all;border-left:2px solid var(--green);padding-left:10px}
 footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -149,14 +152,15 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
   </div>
   <noscript>请启用 JavaScript 运行 MoonBit 示例。Enable JavaScript to run this demo.</noscript>
   <section class="feed" id="feedback">
-    <div><h2 data-en="What would make this easier?">哪一步可以更好用？</h2>
-    <p data-en="Optional public feedback on GitHub. Share only the synthetic example. No data is attached.">反馈将以你的 GitHub 账号公开提交。请只描述合成示例，链接不附带任何账本数据。</p>
+    <div><h2 data-en="When did B03 make sense? Where did you get stuck?">哪一步让你看懂了 B03，或让你卡住了？</h2>
+    <p data-en="One sentence is enough. Replies are public and require a GitHub account. Only discuss the synthetic example. No ledger data is attached.">一句话就够了。留言需登录 GitHub，内容公开。请只描述合成示例，链接不附带账本数据。</p>
     <details><summary data-en="No GitHub account? Copy a prompt for the person who shared this demo.">没有 GitHub 账号？复制提纲回复分享者</summary>
       <p data-en="MoonSettle 0.5.0 · I tried ___ . I expected ___ . What happened was ___ . My suggestion is ___ . Please omit private data.">MoonSettle 0.5.0 · 我尝试了___。原以为___，实际看到___。最希望改的是___。请勿附带隐私数据。</p>
     </details></div>
     <div class="actions">
-      <a id="trial-feedback" href="https://github.com/bobaoxu2001/moon-settle/issues/new?template=trial.yml" target="_blank" rel="noreferrer" data-en="Trial feedback ↗">试用反馈 ↗</a>
-      <a id="dev-feedback" href="https://github.com/bobaoxu2001/moon-settle/issues/new?template=integration.yml" target="_blank" rel="noreferrer" data-en="Developer feedback ↗">开发者反馈 ↗</a>
+      <a id="community-feedback" href="https://github.com/moonbitlang/core/discussions/5375" target="_blank" rel="noreferrer" data-en="Reply in the MoonBit discussion ↗">到 MoonBit 社区原帖留言 ↗</a>
+      <a id="trial-feedback" href="https://github.com/bobaoxu2001/moon-settle/issues/new?template=trial.yml" target="_blank" rel="noreferrer" data-en="Trial issue ↗">试用问题单 ↗</a>
+      <a id="dev-feedback" href="https://github.com/bobaoxu2001/moon-settle/issues/new?template=integration.yml" target="_blank" rel="noreferrer" data-en="Developer issue ↗">开发者问题单 ↗</a>
     </div>
   </section>
   <footer><span data-en="MoonBit runs in your browser. No analytics. GitHub Pages logs site visits for security.">MoonBit 在浏览器本地运行。页面不设埋点。GitHub Pages 会为安全目的记录访问。</span>

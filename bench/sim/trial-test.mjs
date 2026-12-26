@@ -6,6 +6,7 @@ import {JSDOM, VirtualConsole} from 'jsdom';
 const html = readFileSync('dist/site/index.html','utf8');
 const repo = 'https://github.com/bobaoxu2001/moon-settle';
 const issue = name => repo + '/issues/new?template=' + name + '.yml';
+const discussion = 'https://github.com/moonbitlang/core/discussions/5375';
 for (const hash of ['', '#en']) {
   const errors = [];
   const logs = new VirtualConsole();
@@ -42,6 +43,7 @@ for (const hash of ['', '#en']) {
     assert.equal(el('back').hidden,step===1);
   };
   assert.equal(d.documentElement.lang,hash?'en':'zh-CN');
+  assert.match(el('community-feedback').textContent,hash?/Reply in the MoonBit discussion/:/社区原帖留言/);
   check(1,1,2,'C03');
   assert.match(el('mapping').textContent,/B04 → C04, 8100 (分|CNY cents), (固定|fixed)/);
   el('views').lastElementChild.click();
@@ -73,8 +75,12 @@ for (const hash of ['', '#en']) {
   check(1,1,2,'C03');
   assert.equal(el('trial-feedback').href,issue('trial'));
   assert.equal(el('dev-feedback').href,issue('integration'));
+  assert.equal(el('community-feedback').href,discussion);
+  assert.match(el('community-feedback').textContent,hash?/社区原帖留言/:/Reply in the MoonBit discussion/);
+  const destinations = [repo, discussion, issue('trial'), issue('integration'), repo + '/releases/latest'];
+  assert.deepEqual(Array.from(d.links,a=>a.href).sort(),destinations.sort());
   for (const a of d.links) {
-    assert.ok(a.href.startsWith(repo));
+    assert.equal(a.target,'_blank');
     assert.equal(a.rel,'noreferrer');
   }
   assert.equal(d.querySelector('input,form,iframe,script[src],img[src],link[href]'),null);

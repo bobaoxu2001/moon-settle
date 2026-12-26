@@ -7,7 +7,9 @@
 
 A MoonBit library for net payouts and bank credits without shared IDs. It checks uniqueness under explicit time and group-size constraints. Money stays in integer minor units. The core and CSV adapter use only MoonBit core. All included ledgers are synthetic.
 
-**想帮忙试用？** 切换两份方案，看看 B03 的归属能否确定。哪一步让你改变了判断，或者想放弃？接入过库或命令行的开发者也可以报告最小复现步骤。两种反馈都在 GitHub 公开，请只描述合成示例。试用页无上传入口，不收集操作记录。
+**想帮忙试用？** 切换两份方案，看看 B03 的归属能否确定。哪一步让你改变了判断，或者想放弃？欢迎[直接在 MoonBit 社区回一句](https://github.com/moonbitlang/core/discussions/5375)，也可用下方问题单报告复现步骤。留言在 GitHub 公开，请只描述合成示例。试用页无上传入口，不收集操作记录。
+
+Where did you get stuck? [Reply in the MoonBit discussion](https://github.com/moonbitlang/core/discussions/5375) or [run the two developer checks](docs/integration.md#quick-check). Please share only synthetic data.
 
 [试用反馈 · Trial feedback](https://github.com/bobaoxu2001/moon-settle/issues/new?template=trial.yml) · [接入反馈 · Developer feedback](https://github.com/bobaoxu2001/moon-settle/issues/new?template=integration.yml) · [1,000 项模拟试用对照](https://github.com/bobaoxu2001/moon-settle/tree/v0.5.0/bench/sim/agents) · [100 项模拟回归测试 · Synthetic QA](https://github.com/bobaoxu2001/moon-settle/blob/v0.4.0/bench/sim/README.md)
 

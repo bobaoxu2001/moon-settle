@@ -1,5 +1,24 @@
 # 在自己的 MoonBit 项目中接入 MoonSettle
 
+<a id="quick-check"></a>
+
+## Quick check · 两次运行看懂凭证的作用
+
+With [MoonBit](https://www.moonbitlang.com/download), Git and Node.js installed, run these commands in a POSIX shell. They use only the two synthetic examples in the tagged source.
+
+```sh
+git clone --depth 1 --branch v0.5.0 https://github.com/bobaoxu2001/moon-settle.git
+cd moon-settle
+moon run cmd/demo --target js -- "$(cat examples/partial.json)"
+moon run cmd/demo --target js -- "$(cat examples/reviewed.json)"
+```
+
+Compare `reports[0]` in the two JSON outputs. Both have zero `delta`. The first is `ambiguous` with only B04 marked `forced`. The second adds two evidence rules and becomes `unique` with all four matches fixed. To inspect how a match is checked, see [the focused example](#focus).
+
+两次运行的金额差额都是零。第一份只有 B04 的配对固定，第二份加入两条模拟凭证后，四笔配对才全部确定。
+
+[Tell us where you got stuck · 在社区原帖留言](https://github.com/moonbitlang/core/discussions/5375). Include the example, target and MoonBit version if useful. Keep private data out of public replies.
+
 要[导入两张 CSV 表](#csv)、[重新打开存档](#replay)、[验算多账户账本](#partitions)或[查看指定批次的另一种配法](#focus)，选下面对应的一段即可。每段都是独立的 `main.mbt`，使用合成数据，不读取文件或访问网络。
 
 ## 准备一个调用包
