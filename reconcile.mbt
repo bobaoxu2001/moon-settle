@@ -43,6 +43,8 @@ fn explain(rows : Array[Row], split : Int32, group : Array[Int32]) -> Group {
       credits.push(rows[i].id)
     }
   }
+  batches.sort()
+  credits.sort()
   { batches, credits, amount: rows[group[0]].amount, }
 }
 
