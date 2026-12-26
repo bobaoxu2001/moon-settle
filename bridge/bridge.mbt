@@ -11,3 +11,16 @@ pub fn settle(raw : String) -> String {
 pub fn read_request(raw : String) -> String {
   @engine.read_request(raw)
 }
+
+///|
+/// Decode the two input tables with the same policy as the interactive lab.
+#export_name("readCsv")
+pub fn read_csv(
+  batches : String,
+  credits : String,
+  window : Int32,
+  max_parts : Int32,
+  budget : Int32,
+) -> String {
+  @csv.read_csv(batches, credits, { window, max_parts, budget, })
+}

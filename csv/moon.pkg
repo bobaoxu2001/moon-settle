@@ -1,0 +1,8 @@
+import {
+  "bobaoxu2001/moon-settle" @settle,
+  "moonbitlang/core/json",
+}
+
+import {
+  "bobaoxu2001/moon-settle" @settle,
+} for "test"

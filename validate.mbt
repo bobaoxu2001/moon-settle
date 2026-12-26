@@ -56,19 +56,28 @@ fn check_row(
 }
 
 ///|
+/// Validate search settings independently of any input rows.
+pub fn Policy::validate(self : Policy) -> Result[Unit, String] {
+  if self.window < 0 ||
+    self.window > 365 ||
+    self.max_parts < 1 ||
+    self.max_parts > 6 ||
+    self.budget < 1 ||
+    self.budget > 200_000 {
+    return Err("expected window 0..365, max_parts 1..6, budget 1..200000")
+  }
+  Ok(())
+}
+
+///|
 /// Check the whole request atomically before generating any candidates.
 pub fn validate(
   batches : Array[Batch],
   credits : Array[Credit],
   policy : Policy,
 ) -> Result[Unit, String] {
-  if policy.window < 0 ||
-    policy.window > 365 ||
-    policy.max_parts < 1 ||
-    policy.max_parts > 6 ||
-    policy.budget < 1 ||
-    policy.budget > 200_000 {
-    return Err("expected window 0..365, max_parts 1..6, budget 1..200000")
+  if policy.validate() is Err(msg) {
+    return Err(msg)
   }
   if batches.length() > 256 ||
     batches.length() + credits.length() > 256 ||

@@ -2,6 +2,8 @@
 package "bobaoxu2001/moon-settle/bridge"
 
 // Values
+pub fn read_csv(String, String, Int32, Int32, Int32) -> String
+
 pub fn read_request(String) -> String
 
 pub fn settle(String) -> String

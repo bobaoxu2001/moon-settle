@@ -1,0 +1,4 @@
+id,account,currency,day,amount
+C01,ST01,CNY,3,10000
+C02,ST01,CNY,1,6000
+C03,ST01,CNY,1,4000

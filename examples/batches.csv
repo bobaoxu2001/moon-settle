@@ -1,0 +1,4 @@
+id,account,currency,day,gross,refund,fee
+B01,ST01,CNY,1,10000,0,0
+B02,ST01,CNY,2,6000,0,0
+B03,ST01,CNY,2,4000,0,0

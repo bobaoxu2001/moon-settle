@@ -1,0 +1,13 @@
+{
+  "window": 3, "max_parts": 2, "budget": 50000,
+  "batches": [
+    {"id":"B01","account":"ST01","currency":"CNY","day":1,"gross":"10000","refund":"0","fee":"0"},
+    {"id":"B02","account":"ST01","currency":"CNY","day":2,"gross":"6000","refund":"0","fee":"0"},
+    {"id":"B03","account":"ST01","currency":"CNY","day":2,"gross":"4000","refund":"0","fee":"0"}
+  ],
+  "credits": [
+    {"id":"C01","account":"ST01","currency":"CNY","day":3,"amount":"10000"},
+    {"id":"C02","account":"ST01","currency":"CNY","day":1,"amount":"6000"},
+    {"id":"C03","account":"ST01","currency":"CNY","day":1,"amount":"4000"}
+  ]
+}
