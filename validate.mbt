@@ -1,0 +1,82 @@
+///|
+/// Window is the maximum posting lag, in caller-defined whole days.
+/// Max parts applies to the larger side of a group. Budget is per bucket.
+#derive(Debug, Eq, ToJson)
+pub(all) struct Policy {
+  window : Int32
+  max_parts : Int32
+  budget : Int32
+}
+
+///|
+fn valid_key(value : String) -> Bool {
+  !value.is_empty() &&
+  value.length() <= 128 &&
+  value.trim().length() == value.length() &&
+  value.iter().all(c => c >= ' ' && c != '\u007f')
+}
+
+///|
+fn check_row(
+  seen : Map[String, Bool],
+  id : String,
+  account : String,
+  currency : String,
+  day : Int32,
+) -> String? {
+  if !valid_key(id) || !valid_key(account) {
+    return Some("invalid id or account")
+  }
+  if seen.contains(id) {
+    return Some("duplicate id: \{id}")
+  }
+  if currency.length() != 3 || !currency.iter().all(c => c >= 'A' && c <= 'Z') {
+    return Some("\{id}: currency must be three uppercase ASCII letters")
+  }
+  if day < 0 || day > 1_000_000 {
+    return Some("\{id}: day out of range")
+  }
+  seen[id] = true
+  None
+}
+
+///|
+/// Check the whole request atomically before generating any candidates.
+pub fn validate(
+  batches : Array[Batch],
+  credits : Array[Credit],
+  policy : Policy,
+) -> Result[Unit, String] {
+  if policy.window < 0 ||
+    policy.window > 365 ||
+    policy.max_parts < 1 ||
+    policy.max_parts > 6 ||
+    policy.budget < 1 ||
+    policy.budget > 200_000 {
+    return Err("expected window 0..365, max_parts 1..6, budget 1..200000")
+  }
+  if batches.length() > 256 ||
+    batches.length() + credits.length() > 256 ||
+    (batches.is_empty() && credits.is_empty()) {
+    return Err("expected 1..256 total rows")
+  }
+  let left = Map([])
+  for b in batches {
+    if check_row(left, b.id, b.account, b.currency, b.day) is Some(msg) {
+      return Err("batch: \{msg}")
+    }
+    if b.net() is Err(msg) {
+      return Err(msg)
+    }
+  }
+  let right = Map([])
+  for c in credits {
+    if check_row(right, c.id, c.account, c.currency, c.day) is Some(msg) {
+      return Err("credit: \{msg}")
+    }
+    if c.amount <= 0L || c.amount > MaxMinor {
+      return Err("credit \{c.id}: amount out of range")
+    }
+  }
+  Ok(())
+}

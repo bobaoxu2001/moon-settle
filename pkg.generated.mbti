@@ -7,6 +7,7 @@ import {
 }
 
 // Values
+pub fn validate(Array[Batch], Array[Credit], Policy) -> Result[Unit, String]
 
 // Errors
 
@@ -30,6 +31,13 @@ pub(all) struct Credit {
   currency : String
   day : Int32
   amount : Int64
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Policy {
+  window : Int32
+  max_parts : Int32
+  budget : Int32
 }
 
 // Type aliases
