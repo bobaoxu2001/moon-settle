@@ -135,6 +135,23 @@ test "stability challenges must continue after the first dead branch" {
       assert_eq(r.stability[i], "variable")
     }
   }
+  for i, group in r.plans[0] {
+    if r.stability[i] == "variable" {
+      let focus = group.batches[0]
+      guard @moon-settle.reconcile(bs, cs, policy, links~, focus~)
+        is Ok([target]) else {
+        fail("missing targeted reply")
+      }
+      assert_eq(target.plans[0], r.plans[0])
+      assert_true(!target.plans[1].contains(group))
+      assert_eq(target.stability, r.stability)
+      assert_eq(target.audit_steps, r.audit_steps)
+      assert_true(
+        @moon-settle.verify_plan(bs, cs, policy, target.plans[1], links~)
+        is Ok(_),
+      )
+    }
+  }
   for budget in r.steps..<(r.steps + r.audit_steps) {
     guard @moon-settle.reconcile(bs, cs, { ..policy, budget, }, links~)
       is Ok([cut]) else {

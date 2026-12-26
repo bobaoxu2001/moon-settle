@@ -1,13 +1,29 @@
 # MoonSettle · 净额到账核对
 
 [![Verify](https://github.com/bobaoxu2001/moon-settle/actions/workflows/ci.yml/badge.svg)](https://github.com/bobaoxu2001/moon-settle/actions/workflows/ci.yml)
-[下载离线演示](https://github.com/bobaoxu2001/moon-settle/releases/latest/download/moon-settle.html) · [算法与证明](docs/algorithm.md) · [版本对照](https://github.com/bobaoxu2001/moon-settle/blob/v0.2.0/bench/results.md) · [独立求解器复核](https://github.com/bobaoxu2001/moon-settle/tree/v0.2.0/bench/reference)
+[下载离线演示](https://github.com/bobaoxu2001/moon-settle/releases/latest/download/moon-settle.html) · [算法与证明](docs/algorithm.md) · [命令行工具](cli/README.md) · [全解验证](https://github.com/bobaoxu2001/moon-settle/blob/v0.3.0/bench/reference/STABILITY.md) · [版本对照](https://github.com/bobaoxu2001/moon-settle/blob/v0.2.0/bench/results.md) · [独立求解器复核](https://github.com/bobaoxu2001/moon-settle/tree/v0.3.0/bench/reference)
 
 **结算平台和银行之间没有共同流水号时，一组账究竟有几种配法？** MoonSettle 从毛额扣除退款和手续费，检查每笔记录能否在指定到账期限内恰好使用一次。支持一对一、合并到账和拆分到账。有歧义时，页面列出两份完整方案中的对应关系，用琥珀色标明差异。
 
 A MoonBit library for net payouts and bank credits without shared IDs. It checks uniqueness under explicit time and group-size constraints. Money stays in integer minor units. The core and CSV adapter use only MoonBit core. All included ledgers are synthetic.
 
-## 先试一笔容易配错的账
+## 两份方案都同意，能直接入账吗？
+
+打开离线页面，选择 **部分确定**。四批款项中，三笔各 5,000 分，另一笔 8,100 分。银行当天收到相同的四笔金额。三笔等额款项有六种排法。
+
+| 方案 | B01 | B02 | B03 | B04 |
+| --- | --- | --- | --- | --- |
+| 默认方案 1 | C01 | C02 | **C03** | C04 |
+| 默认方案 2 | C02 | C01 | **C03** | C04 |
+| 针对 B03 的反例 | C01 | C03 | **C02** | C04 |
+
+前两份都把 B03 配给 C03。点击 **查看另一配法**，第三份方案展示 B03 也可以配给 C02。只有 B04 → C04 在所有可行方案里都固定。
+
+在「凭证复核」中模拟两条有独立依据的记录。先确认 B01 → C01，再排除 B02 → C03。固定组数从 1 变成 2，最后四组全部确定。撤销第二条规则，多解立即恢复。真实使用时请仅录入原始凭证支持的关系。导入保存的结果时，程序会沿用输入和凭证规则重新计算，不验证凭证来源。
+
+[原始账本](examples/partial.json) · [加了两条模拟凭证的账本](examples/reviewed.json) · [下载单文件 CLI](https://github.com/bobaoxu2001/moon-settle/releases/latest/download/moon-settle.cjs)
+
+## 一笔容易配错的账
 
 下载上面的 HTML，直接在浏览器打开，选择 **贪心陷阱**。页面内置编译后的 MoonBit 引擎，不需要服务器或联网。下表以分为单位。
 
@@ -48,6 +64,8 @@ moon test
 moon run cmd/demo
 moon run cmd/demo -- "$(cat examples/greedy-trap.json)"
 node web/build.mjs
+node cli/build.mjs
+node dist/moon-settle.cjs --summary examples/reviewed.json
 ```
 
 默认示例用两批净额 9,750 和 5,250 解释一笔 15,000 的入账。第二条运行命令复现上面的六行账本。两者都返回 `unique`。浏览器文件位于 `dist/moon-settle.html`。
@@ -86,31 +104,49 @@ This prints `true`. Inspect the status of each account and currency separately. 
 
 The JSON status is lowercase. Each report includes `expected`, `received`, `delta` (received minus expected), `steps` and `diagnosis`. Codes distinguish a total mismatch (`delta`), an impossible timeline (`window`), a row without a valid amount combination (`amount`), incompatible choices (`conflict`), a cutoff (`budget`), and the two successful classifications (`unique`, `ambiguous`). Diagnostic IDs identify affected rows. For late arrivals `min_window` gives a necessary lower bound. It may exceed 365. Early arrivals cannot be repaired by increasing the window.
 
+## Review API
+
+Supply optional `links` to `reconcile` and `verify_plan`. Use the same links when checking the returned plans. Each JSON link has exactly three fields, for example `{"batch":"B01","credit":"C01","required":true}`. True requires that edge and false forbids it. Up to 256 distinct pairs may reference existing IDs within the same account and currency. Invalid references fail validation. A valid set of facts can still result in `impossible`. The `evidence` diagnosis means the rules and data cannot be satisfied together. It does not identify a false receipt.
+
+`stability[i]` describes the **whole group** at `plans[0][i]`. No plan means no labels.
+
+| Label | What is known |
+| --- | --- |
+| `forced` | Every feasible plan contains exactly this group |
+| `variable` | A complete plan exists in which at least one member changes |
+| `unknown` | The two plans agree here and the budget ran out before proving stability |
+
+Use `@settle.reconcile_json(raw, focus="B03")` or pass `focus` to the typed solver. For a variable group, this picks a second plan changing that group without changing the first plan or the rules. The CLI equivalent is `node dist/moon-settle.cjs --focus-row 3 examples/partial.json`. Expect exit 1 because the case still needs review. [CLI usage and privacy](cli/README.md) cover stdin, CSV and exit codes.
+
 ## Data contract
 
-- `reconcile_json(raw)` takes an [input object](examples/greedy-trap.json) and returns either `{"reports":[...]}` or `{"error":"..."}`. All fields are required. Duplicate keys and unknown input fields fail. The raw limit is 524,288 UTF-16 units. `read_request(raw)` also accepts an exact `{input,output}` bundle up to 2,097,152 units. It discards the saved output and returns validated request JSON or an error object.
+- `reconcile_json(raw)` takes an [input object](examples/greedy-trap.json) and returns either `{"reports":[...]}` or `{"error":"..."}`. The five original fields are required. Only `links` is optional. Duplicate keys and unknown input fields fail. The raw limit is 524,288 UTF-16 units. `read_request(raw)` also accepts an exact `{input,output}` bundle up to 2,097,152 units. It discards the saved output and returns validated request JSON or an error object.
 - `@csv.read_csv(batch_text, credit_text, policy)` returns the same request format. Decode both files as UTF-8. Use the exact columns and order in the templates. LF, CRLF, a leading BOM, quoted commas and doubled quotes are supported. Each record occupies one line. One table may contain just its header. Each file is limited to 524,288 UTF-16 units. The lab additionally limits files to 1 MiB per CSV and 2 MiB for JSON.
 - Use decimal **strings** for JSON money fields and plain digits in CSV. No sign, separator, decimal point or leading zero except the value `0`. Each amount is at most 9,000,000,000,000,000 minor units. Net and credit must be positive. Totals fit in signed 64 bits at the row limit.
 - IDs are unique across their entire side. IDs and accounts use 1–128 UTF-16 units. Avoid hidden controls and surrounding whitespace. Keys compare literally. Use three uppercase ASCII letters for currency. The caller sets the scale.
-- Days are integers from 0 to 1,000,000. Every credit must arrive on or after each linked batch and within `window` (0–365 days inclusive). `max_parts` ranges from 1 to 6. `budget` allows 1–200,000 search steps per account and currency. Steps do not measure wall time. General exact cover can take exponential time.
+- Days are integers from 0 to 1,000,000. Every credit must arrive on or after each linked batch and within `window` (0–365 days inclusive). `max_parts` ranges from 1 to 6. `budget` allows 1–200,000 search steps per account and currency. The main search has priority. Group challenges spend the remainder with `steps + audit_steps <= budget`. Steps do not measure wall time. General exact cover can take exponential time.
 
 ## Verification
 
-| Check | Evidence for v0.2.0 |
+| Check | Reproducible evidence |
 | --- | --- |
+| [Group stability](https://github.com/bobaoxu2001/moon-settle/blob/v0.3.0/bench/reference/STABILITY.md) | 439 synthetic requests at full budget. Of 671 variable groups, 275 appeared unchanged across the first two plans. A targeted witness changed each of the 671 |
+| Evidence constraints | [7,936 cases](capacity_test.mbt) on all four targets. An independent Python sweep checked 52,488 three-state graphs. The suites overlap |
 | Small exact cases | [1,146 ledgers](oracle_test.mbt) checked by graph enumeration, [4,900 date cases](pairs_test.mbt) by permutation, [2,430 lot cases](lots_test.mbt) by graph enumeration |
-| [Independent HiGHS model](https://github.com/bobaoxu2001/moon-settle/tree/v0.2.0/bench/reference) | All 200 balanced ledgers agreed. 115 impossible, 45 unique, 40 ambiguous. All 125 returned plans passed integer checks |
+| [Independent HiGHS model](https://github.com/bobaoxu2001/moon-settle/tree/v0.3.0/bench/reference) | All 200 balanced ledgers agreed. 115 impossible, 45 unique, 40 ambiguous. All 125 returned plans passed integer checks |
 | [Fixed comparison](https://github.com/bobaoxu2001/moon-settle/blob/v0.2.0/bench/results.md) | 19 of 20 decisions within budget, up from 11 in v0.1.0. Both versions abstain at the deliberate one-step cutoff |
 
-The 256-row equal-amount case fell from 57,536 to 257 charged operations. On a 255-row equal-lot merge the former version exhausted 50,000 steps. The new version finds two plans in 256 steps. Some small inputs take longer. These synthetic tests measure regression behavior and do not estimate field accuracy.
+In the archived v0.2.0 comparison, the 256-row equal-amount case fell from 57,536 to 257 charged operations. On a 255-row equal-lot merge the former version exhausted 50,000 steps. The new version finds two plans in 256 steps. Some small inputs take longer. These synthetic tests measure regression behavior and do not estimate field accuracy.
 
 ```sh
 moon test --target all
+node cli/build.mjs && node cli/test.mjs
+python3 bench/reference/check_stability.py --exhaustive
 node bench/compare.mjs --check
 node bench/compare.mjs
 ```
 
-Run the benchmark from a Git checkout with the v0.1.0 tag. [Method and fixtures](https://github.com/bobaoxu2001/moon-settle/tree/v0.2.0/bench) include setup instructions for the optional Python reference. CI builds and tests Wasm, Wasm GC, JS and native, then checks the packaged README example and runs the independent solver. Local verification used moon 0.1.20261218 and moonc 1.0.0-rc3.
+Run the benchmark from a Git checkout with the v0.1.0 tag. [Method and fixtures](https://github.com/bobaoxu2001/moon-settle/tree/v0.3.0/bench) include setup instructions for the optional Python reference. CI builds and tests Wasm, Wasm GC, JS and native, then checks the packaged README example and runs the independent solver. Local verification used moon 0.1.20261218 and moonc 1.0.0-rc3.
 
 ## Credits and license
 

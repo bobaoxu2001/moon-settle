@@ -1,6 +1,6 @@
 name = "bobaoxu2001/moon-settle"
 
-version = "0.2.0"
+version = "0.3.0"
 
 readme = "README.md"
 
@@ -12,4 +12,4 @@ keywords = [ "settlement", "reconciliation", "exact-cover" ]
 
 preferred_target = "wasm-gc"
 
-description = "Explain split and merged payouts without shared IDs using bounded exact cover."
+description = "Reconcile net payouts and bank credits, verify evidence and identify groups shared by every feasible plan."

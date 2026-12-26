@@ -25,6 +25,10 @@ jobs:
             moon run cmd/demo --target "$target" -- "$(cat examples/greedy-trap.json)" | grep -F '"status":"unique"'
           done
       - run: node web/build.mjs
+      - name: Test the single-file CLI outside the checkout
+        run: node cli/build.mjs && node cli/test.mjs
+      - name: Check all small evidence graphs and targeted counterexamples
+        run: python3 bench/reference/check_stability.py --exhaustive
       - name: Compare decisions and verify every benchmark assignment
         run: node bench/compare.mjs --check
       - name: Test the packaged module and public example in isolation
@@ -38,6 +42,9 @@ jobs:
           mkdir cmd/readme
           grep -v 'moonbitlang/core/env' cmd/demo/moon.pkg > cmd/readme/moon.pkg
           awk '/^```mbt/{inside=1; next} /^```/{inside=0} inside==1{print}' README.md > cmd/readme/main.mbt
+          node web/build.mjs
+          node cli/build.mjs
+          node dist/moon-settle.cjs --summary examples/reviewed.json | grep -F 'UNIQUE unique=1'
           moon run cmd/readme | grep -Fx 'true'
       - name: Compare with a second solver on 200 seeded ledgers
         run: |
@@ -47,5 +54,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: moon-settle-offline
-          path: dist/moon-settle.html
+          path: |
+            dist/moon-settle.html
+            dist/moon-settle.cjs
           if-no-files-found: error

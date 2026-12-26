@@ -44,3 +44,33 @@ The general search can grow exponentially. With n rows, g candidates and part ca
 Validation, the cumulative time check, sorting, binary search, traversing incidences and formatting are outside the counter. A time contradiction can therefore use zero steps. A budget controls search work and gives no elapsed-time guarantee. A cutoff returns no partial plan, even when one witness is already known. Input permutation does not change the search order.
 
 [verify_plan](../verify.mbt) consumes IDs independently, checks every date edge and recomputes both sums from the original rows. It establishes feasibility only. To audit uniqueness, see the [exhaustive graph oracle](../oracle_test.mbt), [pair permutations](../pairs_test.mbt), [equal-lot graph tests](../lots_test.mbt) and the [independent integer feasibility model](https://github.com/bobaoxu2001/moon-settle/tree/v0.2.0/bench/reference).
+
+## 5. Evidence and group stability in 0.3.0
+
+A fact fixes the presence or absence of one batch–credit edge. It does not fix every other member of a split or merge. [Input validation](../evidence.mbt) requires distinct pairs whose endpoints exist in a common partition. For a required edge, any candidate containing either endpoint must contain both. For an excluded edge, no candidate may contain both. Every candidate is a star with a singleton center, so every opposite-side pair inside it is linked. Applying these filters before computing components preserves exactly the legal covers.
+
+### A test over all feasible covers
+
+The initial two witnesses establish ambiguity. A group missing in the second witness is immediately variable. A group common to both still needs a proof.
+
+1. A unique component fixes all its groups. An incident row having just one candidate also fixes that group.
+2. For each undecided group, [temporarily exclude that exact candidate](../cover.mbt) in its component and search for one complete cover. Finding one proves that every omitted original group is variable. Retain any witness that changes the requested group. Exhausting the search without a cover proves the excluded group forced.
+3. A budget cutoff leaves unresolved groups unknown. The full-ledger verdict and the two original witnesses remain available. The extra visits count as `audit_steps` and draw on unused search budget. Classification takes precedence over group analysis. The sum of both counters never exceeds the partition budget.
+
+Excluding a group and forbidding one edge are different operations. A legal alternative may retain one member of a split while changing the others. Search must also continue after a failed first branch. The [four-solution regression](../evidence_test.mbt) checks a case where both displayed plans contain B2–C4 but two other plans omit it.
+
+For the ordered reductions with no facts, a change in a group's members crosses at least one of its two outer boundaries. Checking both neighboring exchanges therefore classifies that group. After finding the first swap, the remaining constant-time boundary checks are folded into construction of the first plan. They require no further cover search.
+
+### Fixed capacities with evidence
+
+Additional exclusions can break the sorted interval argument. For equal lots or pair-only ledgers, [the capacity solver](../capacity.mbt) creates a bipartite graph with one vertex per actual row. Each lot needs one center. Its eligible centers respect time, amount and every required or forbidden edge. Center capacity is its amount divided by the lot value, or one in the pair reduction. Total capacity equals the number of lots.
+
+A breadth-first augmenting path either finds a spare slot or proves the visited lots cannot all be placed. At failure, every reachable center is full and all its occupants are reachable. The unplaced lot increases demand by one with no additional capacity. The implementation assigns constrained lots first and charges each examined eligibility pair and each traversed option. Building the graph takes O(n²) time at most. Augmentations take O(L(V + E)) time in the worst case for L lots, V vertices and E eligible edges. Adjacency and the exclusion matrix together require O(V²) space.
+
+Orient each assigned edge from center to lot and every other eligible edge from lot to center. Rotating a directed cycle preserves all capacities. Conversely, two complete assignments have identical degrees at each vertex, so their difference decomposes into alternating cycles. A center's group can change precisely when the center lies on a cycle. Two graph traversals find the strongly connected components in O(V + E). A breadth-first return path gives a shortest cycle through a selected variable center, producing a complete second plan. Multiple slots of one center never create artificial ambiguity.
+
+### Focused witnesses
+
+Supply a batch ID via `focus` to request a counterexample to its first-plan group. Ordered cases select an exchange at that group's boundary. The capacity solver selects its center. General exact cover substitutes one complete alternative in the relevant component. Other components keep their first cover. Focus chooses among proven witnesses without adding evidence or changing the first plan, group labels, status or step counts. Only a `variable` group guarantees a changed second witness.
+
+The [independent verification](https://github.com/bobaoxu2001/moon-settle/blob/v0.3.0/bench/reference/STABILITY.md) counts all possible assignments for small ledgers and checks which edges survive intersection across the entire set. It also replays targeted witnesses and checks the exact ID differences.
