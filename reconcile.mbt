@@ -74,14 +74,24 @@ fn solve(
       return answer
     }
   }
+  let indexed = if facts.is_empty() {
+    None
+  } else {
+    let rules = index_rules(rows, split, facts)
+    if constrained_assignment(
+        rows, split, left, right, policy, fuel, rules, audit,
+      )
+      is Some(result) {
+      return result
+    }
+    Some(rules)
+  }
   guard candidates(rows, split, left, right, policy, fuel) is Some(raw) else {
     return (Limit, [], reason("budget"))
   }
-  let groups = if facts.is_empty() {
-    raw
-  } else {
-    let rules = index_rules(rows, split, facts)
-    raw.filter(g => rules.allows(g))
+  let groups = match indexed {
+    None => raw
+    Some(rules) => raw.filter(g => rules.allows(g))
   }
   let links = incident(rows.length(), groups)
   let orphan = []
