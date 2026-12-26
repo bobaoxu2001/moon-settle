@@ -12,8 +12,23 @@ pub(all) struct Policy {
 fn valid_key(value : String) -> Bool {
   !value.is_empty() &&
   value.length() <= 128 &&
-  value.trim().length() == value.length() &&
-  value.iter().all(c => c >= ' ' && c != '\u007f')
+  value.trim_by(Char::is_whitespace).length() == value.length() &&
+  value
+  .iter()
+  .all(c => {
+    c == ' ' ||
+    (
+      !c.is_whitespace() &&
+      c > ' ' &&
+      (c < '\u007f' || c > '\u009f') &&
+      c != '\u00ad' &&
+      c != '\u061c' &&
+      c != '\ufeff' &&
+      (c < '\u200b' || c > '\u200f') &&
+      (c < '\u202a' || c > '\u202e') &&
+      (c < '\u2060' || c > '\u206f')
+    )
+  })
 }
 
 ///|

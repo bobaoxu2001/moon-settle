@@ -47,3 +47,20 @@ test "validate dimensions and values before search" {
   assert_true(@moon-settle.validate(Array::make(257, b), [], policy) is Err(_))
   assert_true(@moon-settle.validate([], [credit("X", 0L)], policy) is Err(_))
 }
+
+///|
+test "visually empty and directional identifiers cannot masquerade as evidence" {
+  let b = batch("交易 甲", 70L)
+  for
+    key in [
+      "\u3000", "\u00a0A", "A\u00a0", "B\u200b", "B\u202e", "B\ufeff", "A\u0085B",
+    ] {
+    assert_true(
+      @moon-settle.validate([{ ..b, account: key, }], [], policy) is Err(_),
+    )
+    assert_true(
+      @moon-settle.validate([{ ..b, id: key, }], [], policy) is Err(_),
+    )
+  }
+  assert_true(@moon-settle.validate([b], [], policy) is Ok(_))
+}
