@@ -64,6 +64,9 @@ fn solve(
   if ordered_pairs(rows, split, policy, fuel) is Some(answer) {
     return answer
   }
+  if ordered_lots(rows, split, left, right, policy, fuel) is Some(answer) {
+    return answer
+  }
   guard candidates(rows, split, left, right, policy, fuel) is Some(groups) else {
     return (Limit, [], reason("budget"))
   }
