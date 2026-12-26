@@ -63,3 +63,25 @@ test "wire format preserves both competing assignments" {
   assert_true(out.contains("\"batches\":[\"A\"],\"credits\":[\"X\"]"))
   assert_true(out.contains("\"batches\":[\"A\"],\"credits\":[\"Y\"]"))
 }
+
+///|
+test "reopening a report ignores forged results and enforces the input contract" {
+  let input =
+    #|{"window":3,"max_parts":3,"budget":5000,
+    #| "batches":[],"credits":[{"id":"x","account":"a","currency":"EUR","amount":"30","day":2}]}
+  let fake = "{\"input\":\{input},\"output\":{\"status\":\"unique\"}}"
+  let fresh = @moon-settle.read_request(fake)
+  assert_true(fresh == @moon-settle.read_request(input))
+  assert_true(
+    @moon-settle.reconcile_json(fresh).contains("\"status\":\"impossible\""),
+  )
+  assert_true(@moon-settle.reconcile_json(fake).contains("\"error\""))
+  for
+    bad in [
+      fake.replace(old="5000", new="1,\"budget\":5000"),
+      fake.replace(old="5000", new="0"),
+      fake.replace(old="\"30\"", new="30"),
+    ] {
+    assert_true(@moon-settle.read_request(bad).contains("\"error\""))
+  }
+}

@@ -21,7 +21,7 @@ pub impl ToJson for Report with fn to_json(self) {
 }
 
 ///|
-#derive(@json.FromJson)
+#derive(@json.FromJson, ToJson)
 priv struct Request {
   batches : Array[Batch]
   credits : Array[Credit]
@@ -87,39 +87,77 @@ fn check_shape(value : Json) -> String? {
 }
 
 ///|
-/// Strict JSON boundary for external tools. Return either {"reports":[...]}
-/// or {"error":"..."}. Reject duplicate keys and unknown fields.
-pub fn reconcile_json(raw : String) -> String {
-  fn reject(msg : String) -> String {
-    let obj : Json = { "error": @json.to_json(msg) }
-    obj.stringify()
+fn reject(msg : String) -> String {
+  let obj : Json = { "error": @json.to_json(msg) }
+  obj.stringify()
+}
+
+///|
+fn decode_request(raw : String, allow_bundle : Bool) -> Result[Request, String] {
+  if raw.length() > (if allow_bundle { 2097152 } else { 524288 }) {
+    return Err("request too large")
   }
-  if raw.length() > 524288 {
-    return reject("request too large")
-  }
-  let parsed = @json.parse(
+  let doc = @json.parse(
     raw[:],
     reject_duplicate_keys=true,
     preserve_number_repr=true,
   ) catch {
-    _ => return reject("invalid JSON, duplicate key or excessive nesting")
+    _ => return Err("invalid JSON, duplicate key or excessive nesting")
+  }
+  let parsed = if allow_bundle &&
+    doc is Object(fields) &&
+    fields.length() == 2 &&
+    fields.get("input") is Some(original) &&
+    fields.get("output") is Some(Object(_)) {
+    original
+  } else {
+    if raw.length() > 524288 {
+      return Err("request too large")
+    }
+    doc
   }
   if check_shape(parsed) is Some(msg) {
-    return reject(msg)
+    return Err(msg)
   }
   let input : Request = @json.from_json(parsed) catch {
-    _ => return reject("invalid field type, name or integer range")
+    _ => return Err("invalid field type, name or integer range")
   }
-  let p : Policy = {
-    window: input.window,
-    max_parts: input.max_parts,
-    budget: input.budget,
-  }
-  match reconcile(input.batches, input.credits, p) {
+  Ok(input)
+}
+
+///|
+fn Request::policy(self : Request) -> Policy {
+  { window: self.window, max_parts: self.max_parts, budget: self.budget, }
+}
+
+///|
+/// Import either a raw request or a saved {input,output} bundle. Never
+/// trust saved results. Validate the original input before returning it
+/// in canonical form, with money encoded as decimal strings.
+pub fn read_request(raw : String) -> String {
+  match decode_request(raw, true) {
     Err(msg) => reject(msg)
-    Ok(reports) => {
-      let obj : Json = { "reports": @json.to_json(reports) }
-      obj.stringify()
-    }
+    Ok(q) =>
+      match validate(q.batches, q.credits, q.policy()) {
+        Err(msg) => reject(msg)
+        Ok(_) => @json.to_json(q).stringify()
+      }
+  }
+}
+
+///|
+/// Strict JSON boundary for external tools. Return either {"reports":[...]}
+/// or {"error":"..."}. Reject duplicate keys and unknown fields.
+pub fn reconcile_json(raw : String) -> String {
+  match decode_request(raw, false) {
+    Err(msg) => reject(msg)
+    Ok(q) =>
+      match reconcile(q.batches, q.credits, q.policy()) {
+        Err(msg) => reject(msg)
+        Ok(reports) => {
+          let obj : Json = { "reports": @json.to_json(reports) }
+          obj.stringify()
+        }
+      }
   }
 }

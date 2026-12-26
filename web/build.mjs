@@ -10,7 +10,7 @@ const template = readFileSync('web/index.html', 'utf8');
 const marker = '/*__MOONBIT_BUNDLE__*/';
 assert.equal(template.split(marker).length, 2);
 assert.doesNotMatch(code, /<\/script|\brequire\s*\(/i);
-const bundle = 'const settle = (() => { const exports = {};\n' + code + '\nreturn exports.settle; })();';
+const bundle = 'const {settle, readRequest} = (() => { const exports = {};\n' + code + '\nreturn exports; })();';
 const settle = runInNewContext(bundle + '\nsettle', {}, {timeout: 5000});
 const input = {
   batches: [{id:'S1', account:'shop', currency:'USD', day:0, gross:'100', fee:'1', refund:'9'}],

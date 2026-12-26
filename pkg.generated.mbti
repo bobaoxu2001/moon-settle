@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn read_request(String) -> String
+
 pub fn reconcile(Array[Batch], Array[Credit], Policy) -> Result[Array[Report], String]
 
 pub fn reconcile_json(String) -> String
