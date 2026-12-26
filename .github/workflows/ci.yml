@@ -1,5 +1,8 @@
 name: Verify
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [gh-pages]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -27,6 +30,12 @@ jobs:
       - run: node web/build.mjs
       - name: Test the single-file CLI outside the checkout
         run: node cli/build.mjs && node cli/test.mjs
+      - name: Replay synthetic user and developer tasks locally
+        run: |
+          npm ci --prefix bench/sim --ignore-scripts --no-audit --no-fund
+          node bench/sim/run.mjs
+          node bench/sim/trial-test.mjs
+          node bench/sim/triage-test.mjs
       - name: Check all small evidence graphs and targeted counterexamples
         run: python3 bench/reference/check_stability.py --exhaustive
       - name: Compare decisions and verify every benchmark assignment
@@ -57,4 +66,6 @@ jobs:
           path: |
             dist/moon-settle.html
             dist/moon-settle.cjs
+            dist/site/index.html
+            dist/simulation.json
           if-no-files-found: error

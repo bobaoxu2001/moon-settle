@@ -53,3 +53,15 @@ const license = readFileSync('LICENSE', 'utf8');
 const notice = '<!-- MoonBit core, Copyright 2025 International Digital Economy Academy.\n' + license + '\n-->';
 writeFileSync('dist/moon-settle.html', template.replace(marker, () => bundle) + '\n' + notice);
 console.log('Verified engine and wrote dist/moon-settle.html');
+// The hosted trial accepts only a fixed synthetic ledger. A link carries
+// no data from the offline editor, and the site contains no file picker.
+const trial = readFileSync('web/trial.html','utf8');
+const sample = '/*__SYNTHETIC_LEDGER__*/';
+assert.equal(trial.split(marker).length, 2);
+assert.equal(trial.split(sample).length, 2);
+assert.doesNotMatch(trial, /<input|<form|<iframe|\bfetch\s*\(|localStorage|XMLHttpRequest|sendBeacon/i);
+assert.doesNotMatch(partial, /<\/script/i);
+mkdirSync('dist/site',{recursive:true});
+writeFileSync('dist/site/index.html',trial.replace(marker,()=>bundle).replace(sample,()=>partial.trim())+'\n'+notice);
+writeFileSync('dist/site/.nojekyll','');
+console.log('Wrote the synthetic-only trial to dist/site/index.html');

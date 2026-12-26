@@ -1,0 +1,53 @@
+name: "开发者接入 · Developer integration"
+description: "报告真实接入、工具兼容性或复现问题。Share an integration result or minimal reproduction."
+title: "[Integration] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这是公开内容。请用合成输入和相对路径。不要粘贴完整日志、私有代码、真实数据、令牌、邮箱或设备路径。
+        This report is public. Use synthetic inputs and relative paths. Omit logs, private code, secrets, customer data and device paths.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: "验证方式 · Verification"
+      options:
+        - "本人实际接入 · Hands-on integration"
+        - "仅试跑示例 · Example only"
+        - "文档走查 · Documentation review"
+        - "自动化测试 · Automated check"
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: "组件 · Component"
+      options:
+        - "MoonBit API"
+        - "CSV / JSON"
+        - "Node CLI / CI"
+        - "Browser / JavaScript bridge"
+        - "Documentation / other"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: "版本及运行目标 · Version and target"
+      placeholder: "MoonSettle version or commit, moon / Node version, JS / Wasm / native"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: "最小复现 · Minimal steps"
+      description: "哪条命令、哪段示例或哪一行文档？Which command, synthetic example or documentation section?"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "预期与实际 · Expected and observed"
+      description: "请指出能否继续接入，以及缺少什么。What worked or blocked the integration?"
+    validations:
+      required: true

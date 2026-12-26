@@ -1,0 +1,54 @@
+name: "试用反馈 · Trial feedback"
+description: "记录一次实际操作，成功、卡住或退出都可以。Share what happened in one real attempt."
+title: "[Trial] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这里的内容和你的 GitHub 用户名都会公开。只描述合成示例，别附账本、截图、凭证、联系方式或真实编号。请勿代替他人评价。
+        Public issue. Use synthetic examples only. No statements, screenshots, IDs, receipts or personal details. Report only your own experience.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: "操作方式 · How was this tested?"
+      options:
+        - "本人操作 · I tried it myself"
+        - "本人使用辅助工具 · I used assistance"
+        - "自动化复现 · Automation only"
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: "入口 · Surface"
+      options:
+        - "在线合成示例 · Guided demo"
+        - "离线网页 · Offline lab"
+        - "命令行 · CLI"
+        - "其他 · Other"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: "进展 · Outcome"
+      options:
+        - "无法开始 · Could not start"
+        - "中途停止 · Stopped partway"
+        - "得到结果，但难以解释 · Finished, unclear result"
+        - "完成并能解释结果 · Finished and understood the result"
+        - "其他 · Other"
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: "最值得改进的一步 · What would you change?"
+      description: "说说你做了什么、原本期待什么和实际看到了什么。What did you try, expect and observe?"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "可选 · Version and browser"
+      description: "只写版本号和浏览器类型。Version and browser family only."

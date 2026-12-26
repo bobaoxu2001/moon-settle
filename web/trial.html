@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MoonSettle · 60 秒试用 / Interactive reconciliation</title>
+<meta name="description" content="用四笔合成交易试一遍凭证复核。Check which payout matches hold across every feasible assignment. A MoonBit demo with synthetic data.">
+<style>
+:root{color-scheme:light;--ink:#123237;--muted:#50676a;--green:#086956;--edge:#d7e2dd;--mint:#dff5e8;--amber:#8f5610;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f7f3;color:var(--ink);font-variant-numeric:tabular-nums}
+h1,h2,p{margin:0}
+a{color:var(--green);text-underline-offset:4px}
+button,a{touch-action:manipulation}
+button{cursor:pointer;font:inherit;color:inherit;background:none;border:1px solid var(--edge);border-radius:8px;padding:8px 14px;font-size:14px;font-weight:600}
+button:hover{background:#edf6f0}
+:focus-visible{outline:3px solid #ba7514;outline-offset:4px}
+.wrap{width:min(1060px,92%);margin:auto}
+header{background:#123237;color:white}
+.bar,.brand,.actions,.summary,.views,.legend,.feed{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar,.summary,.feed{justify-content:space-between}
+.bar{min-height:68px;padding:10px 0}
+.brand{font-size:20px;font-weight:750;letter-spacing:-.6px;gap:8px}
+.bar a,.bar button{font-size:14px;color:white;text-decoration:none}
+.bar button{border-color:#547477;padding:5px 11px}
+.bar button:hover{background:#225056}
+.bar a:hover{text-decoration:underline}
+.intro{margin:32px 0 22px}
+h1{font-size:clamp(25px,3.3vw,38px);line-height:1.28;margin-bottom:8px;letter-spacing:-.04em}
+.intro p,.legend,footer,small,.feed p{color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(310px,1fr);gap:20px}
+.panel,.feed{border:1px solid var(--edge);background:white;border-radius:17px;padding:24px;box-shadow:0 5px 12px #17422c05}
+h2{font-size:19px}
+#totals{color:var(--green);font-size:14px;font-weight:620}
+.views{gap:5px;margin:14px 0}
+.views button{border-radius:20px;padding:5px 13px;font-size:13px}
+.views button[aria-pressed=true],#next{background:var(--green);color:white;border-color:var(--green)}
+#next:hover{background:#064f42}
+.columns,.map{display:grid;grid-template-columns:1fr 25% 1fr}
+.columns{font-size:12px;font-weight:550;color:var(--muted);margin-bottom:5px}
+.columns span:last-child{grid-column:3}
+.rail{display:grid;gap:8px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:4px;border:1px solid #e5d9c9;color:var(--amber);background:#fff9ef;padding:0 11px;border-radius:9px;min-width:0;height:51px;font:13px var(--mono)}
+.row.fixed{border-color:#a7d8ba;background:#edf9f0;color:#075846}
+.row strong{font-size:16px}
+.row.focus{border:2px solid #ab690f}
+.map svg{height:228px;width:100%;background:radial-gradient(#dcdfd8 .8px,transparent 1px) 0 0/11px 11px}
+.legend{font-size:13px;margin-top:14px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:#b77821}
+.legend span:last-child::before{background:#147c62}
+.guide{display:flex;flex-direction:column;background:#fcfefc;gap:15px;justify-content:space-between}
+.step{font:650 13px var(--mono);letter-spacing:.06em;color:var(--green);display:flex;align-items:center;gap:14px}
+progress{height:7px;accent-color:var(--green);width:60%;margin-left:auto}
+.guide h2{font-size:23px;line-height:1.35;margin-bottom:10px}
+#explain{color:#375555;line-height:1.8}
+#facts{margin:0;padding:0;list-style:none;font-weight:600;font-size:14px;color:#126553}
+#facts li{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:7px;background:var(--mint);margin:4px 0}
+#facts li:before{content:'✓'}
+#next{min-height:46px;scroll-margin-bottom:16px;flex:1 1 160px}
+#back{min-height:46px}
+.feed{margin:18px 0 15px;padding:19px 24px;gap:14px}
+.feed h2{font-size:17px}
+.feed p{font-size:13px;margin-top:4px;max-width:640px}
+.feed a{font-weight:650;font-size:14px}
+.feed summary{cursor:pointer;color:var(--green);font-size:13px;margin-top:5px;width:fit-content}
+.feed details p{user-select:all;border-left:2px solid var(--green);padding-left:10px}
+footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}
+@media(max-width:805px){
+  .wrap{width:min(94%,620px)}
+  .layout{grid-template-columns:100%;gap:12px}
+  .panel,.feed{padding:16px}
+  .guide{gap:10px}
+  .guide h2{font-size:20px;margin-bottom:6px}
+  .intro{margin:19px 0 15px}
+  .intro p,#explain{font-size:14px}
+  .bar{min-height:60px}
+  .row{padding:0 6px}
+  .views{margin:9px 0}
+  .legend{margin-top:10px}
+}
+@media(max-width:420px){
+  .row{font-size:12px;height:51px}
+  .row strong{font-size:13px}
+  .map,.columns{grid-template-columns:1fr 22% 1fr}
+  .brand{font-size:18px}
+  .bar,.actions{gap:8px}
+  .summary{gap:4px}
+  .views button{padding:5px 8px}
+  .bar a,.bar button{font-size:13px}
+  #back{padding:7px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="#8be1cf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h5l9 9h10m-24 9h5l5-5m9-9 5 5-5 5"/></svg>MoonSettle</div>
+  <nav class="actions"><button id="lang" lang="en">English</button><a href="https://github.com/bobaoxu2001/moon-settle" target="_blank" rel="noreferrer">GitHub ↗</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="intro">
+    <h1 data-en="Three identical payments. Which matches are certain?">三笔同额入账，哪些配对能确定？</h1>
+    <p data-en="A one-minute trial with synthetic data. Match four payouts to four bank credits, then check two receipts.">用一分钟试试。把四笔结算与四笔入账配对，再用两张模拟回单核实。全程只用合成数据。</p>
+  </section>
+  <div class="layout">
+    <section class="panel">
+      <div class="summary"><h2 data-en="Matching plan">配对方案</h2><span id="totals" aria-live="polite"></span></div>
+      <div class="views" id="views" role="group" aria-label="Plans"></div>
+      <div class="columns"><span data-en="Net · CNY cents">批次净额 · 分</span><span data-en="Credit · CNY cents">银行入账 · 分</span></div>
+      <div class="map" aria-hidden="true">
+        <div class="rail" id="batches"></div>
+        <svg id="lines" viewBox="0 0 100 228" preserveAspectRatio="none"></svg>
+        <div class="rail" id="credits"></div>
+      </div>
+      <p class="sr" id="mapping" role="status" aria-atomic="true"></p>
+      <div class="legend"><span data-en="Can change">仍有别的配法</span><span data-en="In every valid plan">所有方案都相同</span></div>
+    </section>
+    <section class="panel guide">
+      <div class="step"><span id="step"></span><progress id="meter" aria-label="Progress" max="4" value="1"></progress></div>
+      <div aria-live="polite"><h2 id="headline"></h2><p id="explain"></p></div>
+      <ul id="facts"></ul>
+      <div class="actions"><button id="back" data-en="Back">上一步</button><button id="next"></button></div>
+    </section>
+  </div>
+  <noscript>请启用 JavaScript 运行 MoonBit 示例。Enable JavaScript to run this demo.</noscript>
+  <section class="feed" id="feedback">
+    <div><h2 data-en="What would make this easier?">哪一步可以更好用？</h2>
+    <p data-en="Optional public feedback on GitHub. Share only the synthetic example. No data is attached.">反馈将以你的 GitHub 账号公开提交。请只描述合成示例，链接不附带任何账本数据。</p>
+    <details><summary data-en="No GitHub account? Copy a prompt for the person who shared this demo.">没有 GitHub 账号？复制提纲回复分享者</summary>
+      <p data-en="MoonSettle 0.4.0 · I tried ___ . I expected ___ . What happened was ___ . My suggestion is ___ . Please omit private data.">MoonSettle 0.4.0 · 我尝试了___。原以为___，实际看到___。最希望改的是___。请勿附带隐私数据。</p>
+    </details></div>
+    <div class="actions">
+      <a id="trial-feedback" href="https://github.com/bobaoxu2001/moon-settle/issues/new?template=trial.yml" target="_blank" rel="noreferrer" data-en="Trial feedback ↗">试用反馈 ↗</a>
+      <a id="dev-feedback" href="https://github.com/bobaoxu2001/moon-settle/issues/new?template=integration.yml" target="_blank" rel="noreferrer" data-en="Developer feedback ↗">开发者反馈 ↗</a>
+    </div>
+  </section>
+  <footer><span data-en="MoonBit runs in your browser. No analytics. GitHub Pages logs site visits for security.">MoonBit 在浏览器本地运行。页面不设埋点。GitHub Pages 会为安全目的记录访问。</span>
+    <a href="https://github.com/bobaoxu2001/moon-settle/releases/latest" target="_blank" rel="noreferrer" data-en="Get the offline lab and CLI ↗">下载离线版与命令行工具 ↗</a></footer>
+</main>
+<script>
+/*__MOONBIT_BUNDLE__*/
+</script>
+<script>
+(() => {
+  'use strict';
+  const ledger = /*__SYNTHETIC_LEDGER__*/;
+  const $ = id => document.getElementById(id);
+  const nodes = [...document.querySelectorAll('[data-en]')].map(node => [node,node.textContent]);
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const rules = [
+    {batch:'B01',credit:'C01',required:true},
+    {batch:'B02',credit:'C03',required:false}
+  ];
+  let en=location.hash==='#en', step=0, view=0;
+  const T = (zh,english) => en ? english : zh;
+  const copy = [
+    ['两张图都对，就够了吗？','Do two matching diagrams prove a match?',
+     '先切换方案 1 和 2。两张图里 B03 都对应 C03，可三笔 5,000 分共有六种排法。只有 B04 的 8,100 分能确定归属。',
+     'Compare plans 1 and 2. Both pair B03 with C03. But the three identical payments have six permutations. Only the 8,100-cent payment is fixed.',
+     '查看 B03 的另一配法 →','Challenge B03 →'],
+    ['B03 也能对应 C02','B03 can also match C02',
+     '第三种方案同样配平。现在有一张模拟回单，确认 B01 对应 C01。用这条信息重新核对。',
+     'The alternative also balances. A synthetic receipt now confirms that B01 belongs to C01. Apply that evidence to all four payments.',
+     '确认 B01 → C01','Confirm B01 → C01'],
+    ['还有两笔能互换','Two payments can still swap',
+     'B01 和 B04 已经固定。第二张模拟回单排除了 B02 对应 C03。试试加上这条限制，看看还剩几种方案。',
+     'B01 and B04 are now fixed. A second synthetic receipt rules out B02 going to C03. How many plans survive that constraint?',
+     '排除 B02 → C03','Exclude B02 → C03'],
+    ['两条凭证下，只有一个解','One plan fits both receipts',
+     '四组关系现在都能确定。撤销第二条规则，两笔同额款就会重新变成待核对状态。结论依赖回单内容真实准确。',
+     'All four pairs are fixed under these assumptions. Go back one step and two matches become uncertain again. This conclusion depends on the receipts being correct.',
+     '重新试用','Restart']
+  ];
+  function render() {
+    document.documentElement.lang=T('zh-CN','en');
+    nodes.forEach(([node,zh])=>node.textContent=T(zh,node.dataset.en));
+    $('lang').textContent=T('English','中文');
+    $('lang').lang=T('en','zh-CN');
+    $('views').setAttribute('aria-label',T('配对方案','Plans'));
+    $('meter').setAttribute('aria-label',T('试用进度','Progress'));
+    const [zh,enTitle,body,enBody,cta,enCta]=copy[step];
+    $('headline').textContent=T(zh,enTitle);
+    $('explain').textContent=T(body,enBody);
+    if(step===1 && view!==2) {
+      $('headline').textContent=T('这张图中是 B03 → C03','This plan shows B03 → C03');
+      $('explain').textContent=T('切到「B03 反例」可看到 B03 → C02，两种配法都能配平。下一步，用模拟回单确认 B01 对应 C01。','Select “B03 alternative” to see B03 → C02. Both plans balance. Next, use a synthetic receipt to confirm B01 → C01.');
+    }
+    $('next').textContent=T(cta,enCta);
+    $('back').hidden=step===0;
+    $('step').textContent=T('进度 ','Step ')+(step+1)+' / 4';
+    $('meter').value=step+1;
+    const links = rules.slice(0,Math.max(0,step-1));
+    $('facts').replaceChildren();
+    for(const rule of links) {
+      const item=document.createElement('li');
+      item.textContent=(rule.required?T('已确认 ','Confirmed '):T('已排除 ','Excluded '))+rule.batch+' → '+rule.credit;
+      $('facts').append(item);
+    }
+    const raw=JSON.stringify({...ledger,links});
+    const report=JSON.parse(settle(raw)).reports[0];
+    const plans=report.plans.slice();
+    if(step===1) plans.push(JSON.parse(illustrate(raw,'B03')).reports[0].plans[1]);
+    const fixed=new Set(report.plans[0].flatMap((g,i)=>report.stability[i]==='forced'?[...g.batches,...g.credits]:[]));
+    const n=report.stability.filter(x=>x==='forced').length;
+    $('totals').textContent=T(n+' 组固定 · '+(4-n)+' 组可变',n+' fixed · '+(4-n)+' variable');
+    $('views').replaceChildren();
+    plans.forEach((plan,i)=>{
+      const b=document.createElement('button');
+      b.textContent=i===2?T('B03 反例','B03 alternative'):T('方案 ','Plan ')+(i+1);
+      b.setAttribute('aria-pressed',String(i===view));
+      b.onclick=()=>{view=i;render();$('views').children[i].focus({preventScroll:true})};
+      $('views').append(b);
+    });
+    const choice=plans[view];
+    $('mapping').textContent=choice.map(g=>{
+      const id=g.batches[0];
+      const certainty=fixed.has(id)?T('固定','fixed'):T('可变','variable');
+      return id+' → '+g.credits[0]+', '+g.amount+T(' 分',' CNY cents')+', '+certainty;
+    }).join('. ');
+    for(const side of ['batches','credits']) {
+      $(side).replaceChildren();
+      for(const row of ledger[side]) {
+        const box=document.createElement('div'),value=document.createElement('strong');
+        box.className='row'+(fixed.has(row.id)?' fixed':'')+(step===1&&(row.id==='B03'||choice.some(g=>g.batches[0]==='B03'&&g.credits[0]===row.id))?' focus':'');
+        const amount=row.amount??(BigInt(row.gross)-BigInt(row.refund)-BigInt(row.fee));
+        value.textContent=BigInt(amount).toLocaleString('en-US');
+        box.append(row.id,value);
+        $(side).append(box);
+      }
+    }
+    $('lines').replaceChildren();
+    for(const group of choice){
+      const b=group.batches[0],c=group.credits[0];
+      const y=25.5+59*ledger.batches.findIndex(row=>row.id===b);
+      const z=25.5+59*ledger.credits.findIndex(row=>row.id===c);
+      const color=fixed.has(b)?'#137c60':'#ba7824';
+      for (const [stroke,width] of [['white',7],[color,2.5]]) {
+        const path=document.createElementNS(svgNS,'path');
+        for(const [key,val] of Object.entries({d:'M0 '+y+' C44 '+y+' 56 '+z+' 100 '+z,stroke,fill:'none','stroke-width':width,'vector-effect':'non-scaling-stroke'}))path.setAttribute(key,val);
+        $('lines').append(path);
+      }
+    }
+  }
+  function move(to){
+    const restoreFocus=to===0 && document.activeElement===$('back');
+    step=to;
+    view=step===1?2:0;
+    render();
+    if(restoreFocus) $('next').focus({preventScroll:true});
+    if($('next').getBoundingClientRect().bottom>innerHeight) {
+      $('next').scrollIntoView({block:'nearest'});
+    }
+  }
+  $('lang').onclick=()=>{
+    en=!en;
+    render();
+    const fragment=en?'#en':'#zh';
+    try {history.replaceState(null,'',fragment)} catch {location.hash=fragment}
+  };
+  $('next').onclick=()=>move((step+1)%4);
+  $('back').onclick=()=>move(Math.max(0,step-1));
+  render();
+})();
+</script>
+</body>
+</html>

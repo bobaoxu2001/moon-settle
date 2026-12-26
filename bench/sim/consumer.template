@@ -1,0 +1,97 @@
+///|
+/// Temporary, external consumer of the package's public API.
+#export_name("solve")
+pub fn solve(raw : String, focus : String) -> String {
+  @settle.reconcile_json(raw, focus~)
+}
+
+///|
+#export_name("restore")
+pub fn restore(raw : String) -> String {
+  @settle.read_request(raw)
+}
+
+///|
+#export_name("csv")
+pub fn csv(
+  a : String,
+  b : String,
+  window : Int32,
+  max_parts : Int32,
+  budget : Int32,
+) -> String {
+  @csv.read_csv(a, b, { window, max_parts, budget, })
+}
+
+///|
+#derive(@json.FromJson)
+priv struct Entry {
+  batches : Array[String]
+  credits : Array[String]
+  amount : Int64
+}
+
+///|
+#derive(@json.FromJson)
+priv struct Input {
+  batches : Array[@settle.Batch]
+  credits : Array[@settle.Credit]
+  links : Array[@settle.Link]
+  window : Int32
+  max_parts : Int32
+  budget : Int32
+  plan : Array[Entry]
+}
+
+///|
+fn rejected(reason : String) -> String {
+  let obj : Json = { "error": @json.to_json(reason) }
+  obj.stringify()
+}
+
+///|
+/// The simulator constructs typed fixtures. Keep wire validation tests
+/// separate, since the typed API intentionally accepts structured values.
+#export_name("typed")
+pub fn typed(raw : String, action : String, focus : String) -> String {
+  let q : Input = @json.from_json(@json.parse(raw[:])) catch {
+    _ => return rejected("consumer could not decode fixture")
+  }
+  let p : @settle.Policy = {
+    window: q.window,
+    max_parts: q.max_parts,
+    budget: q.budget,
+  }
+  match action {
+    "validate" =>
+      match @settle.validate(q.batches, q.credits, p) {
+        Ok(_) => "true"
+        Err(s) => rejected(s)
+      }
+    "net" =>
+      match q.batches[0].net() {
+        Ok(v) => @json.to_json(v).stringify()
+        Err(s) => rejected(s)
+      }
+    "verify" => {
+      let groups : Array[@settle.Group] = q.plan.map(g => {
+        batches: g.batches,
+        credits: g.credits,
+        amount: g.amount,
+      })
+      match
+        @settle.verify_plan(q.batches, q.credits, p, groups, links=q.links) {
+        Ok(_) => "true"
+        Err(s) => rejected(s)
+      }
+    }
+    _ =>
+      match @settle.reconcile(q.batches, q.credits, p, links=q.links, focus~) {
+        Ok(reports) => {
+          let obj : Json = { "reports": @json.to_json(reports) }
+          obj.stringify()
+        }
+        Err(s) => rejected(s)
+      }
+  }
+}

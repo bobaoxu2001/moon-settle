@@ -9,3 +9,6 @@ target
 dist/
 # Local toolchain guidance from moon new
 /AGENTS.md
+
+# Development-only simulation dependencies
+node_modules/

@@ -1,11 +1,15 @@
 # MoonSettle · 净额到账核对
 
 [![Verify](https://github.com/bobaoxu2001/moon-settle/actions/workflows/ci.yml/badge.svg)](https://github.com/bobaoxu2001/moon-settle/actions/workflows/ci.yml)
-[下载离线演示](https://github.com/bobaoxu2001/moon-settle/releases/latest/download/moon-settle.html) · [算法与证明](docs/algorithm.md) · [命令行工具](cli/README.md) · [全解验证](https://github.com/bobaoxu2001/moon-settle/blob/v0.3.0/bench/reference/STABILITY.md) · [版本对照](https://github.com/bobaoxu2001/moon-settle/blob/v0.2.0/bench/results.md) · [独立求解器复核](https://github.com/bobaoxu2001/moon-settle/tree/v0.3.0/bench/reference)
+[**一分钟试用**](https://bobaoxu2001.github.io/moon-settle/) · [**Try in English**](https://bobaoxu2001.github.io/moon-settle/#en) · [下载离线演示](https://github.com/bobaoxu2001/moon-settle/releases/latest/download/moon-settle.html) · [算法与证明](docs/algorithm.md) · [命令行工具](cli/README.md) · [全解验证](https://github.com/bobaoxu2001/moon-settle/blob/v0.3.0/bench/reference/STABILITY.md) · [版本对照](https://github.com/bobaoxu2001/moon-settle/blob/v0.2.0/bench/results.md) · [独立求解器复核](https://github.com/bobaoxu2001/moon-settle/tree/v0.3.0/bench/reference)
 
 **结算平台和银行之间没有共同流水号时，一组账究竟有几种配法？** MoonSettle 从毛额扣除退款和手续费，检查每笔记录能否在指定到账期限内恰好使用一次。支持一对一、合并到账和拆分到账。有歧义时，页面列出两份完整方案中的对应关系，用琥珀色标明差异。
 
 A MoonBit library for net payouts and bank credits without shared IDs. It checks uniqueness under explicit time and group-size constraints. Money stays in integer minor units. The core and CSV adapter use only MoonBit core. All included ledgers are synthetic.
+
+**想帮忙试用？** 切换两份方案，看看 B03 的归属能否确定。哪一步让你改变了判断，或者想放弃？接入过库或命令行的开发者也可以报告最小复现步骤。两种反馈都在 GitHub 公开，请只描述合成示例。试用页无上传入口，不收集操作记录。
+
+[试用反馈 · Trial feedback](https://github.com/bobaoxu2001/moon-settle/issues/new?template=trial.yml) · [接入反馈 · Developer feedback](https://github.com/bobaoxu2001/moon-settle/issues/new?template=integration.yml) · [100 项模拟回归测试 · Synthetic QA](https://github.com/bobaoxu2001/moon-settle/blob/v0.4.0/bench/sim/README.md)
 
 ## 两份方案都同意，能直接入账吗？
 
@@ -102,7 +106,7 @@ This prints `true`. Inspect the status of each account and currency separately. 
 | `Impossible` | 0 | No complete assignment satisfies the rules |
 | `Limit` | 0 | Budget exhausted. A partial result cannot settle the question |
 
-The JSON status is lowercase. Each report includes `expected`, `received`, `delta` (received minus expected), `steps` and `diagnosis`. Codes distinguish a total mismatch (`delta`), an impossible timeline (`window`), a row without a valid amount combination (`amount`), incompatible choices (`conflict`), a cutoff (`budget`), and the two successful classifications (`unique`, `ambiguous`). Diagnostic IDs identify affected rows. For late arrivals `min_window` gives a necessary lower bound. It may exceed 365. Early arrivals cannot be repaired by increasing the window.
+The JSON status is lowercase. Each report includes `expected`, `received`, `delta` (received minus expected), `steps` and `diagnosis`. Codes distinguish a total mismatch (`delta`), an impossible timeline (`window`), a row without a valid amount combination (`amount`), incompatible choices (`conflict`), a cutoff (`budget`), and the two successful classifications (`unique`, `ambiguous`). Diagnostic IDs identify affected rows. For late arrivals `min_window` gives a necessary lower bound. It may exceed 365. In v0.4.0, `diagnosis.min_window` is an integer or `null`. Older builds emitted a one-element array for a known bound. Update any code that indexed the array. Early arrivals cannot be repaired by increasing the window.
 
 ## Review API
 
