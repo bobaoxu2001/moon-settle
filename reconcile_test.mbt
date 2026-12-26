@@ -44,3 +44,49 @@ test "different complete plans, never assign the same credit twice" {
   }
   assert_true(short[0].status == Limit && short[0].plans.is_empty())
 }
+
+///|
+test "every smaller budget yields Limit, including cuts inside recursion" {
+  // Either credit could absorb the pair of small batches. Even a completed
+  // first witness is insufficient to decide this case.
+  let left = [batch("A", 3L), batch("B", 7L), batch("C", 10L)]
+  let right = [credit("X", 10L), credit("Y", 10L)]
+  guard @moon-settle.reconcile(left, right, policy) is Ok([full]) else {
+    fail("rejected")
+  }
+  assert_true(full.status == Ambiguous)
+  for budget in 1..<full.steps {
+    guard @moon-settle.reconcile(left, right, { ..policy, budget, }) is Ok([r]) else {
+      fail("rejected")
+    }
+    assert_true(r.steps == budget && r.status == Limit && r.plans.is_empty())
+  }
+  assert_true(
+    @moon-settle.reconcile(left, right, { ..policy, budget: full.steps, }) ==
+    Ok([full]),
+  )
+}
+
+///|
+test "a dense bucket can time out without starving other accounts" {
+  let left = [
+    batch("A", 3L),
+    batch("B", 7L),
+    { ..batch("C", 10L), account: "B", },
+  ]
+  let right = [credit("X", 10L), { ..credit("Y", 10L), account: "B", }]
+  guard @moon-settle.reconcile(left, right, { ..policy, budget: 3, })
+    is Ok([a, b]) else {
+    fail("rejected")
+  }
+  assert_true(a.status == Limit && b.status == Unique)
+}
+
+///|
+test "largest legal file and maximum amount stay exact" {
+  let credits = Array::makei(256, i => credit("c\{i}", 9_000_000_000_000_000L))
+  guard @moon-settle.reconcile([], credits, policy) is Ok([r]) else {
+    fail("rejected")
+  }
+  assert_true(r.delta == 2_304_000_000_000_000_000L && r.status == Impossible)
+}

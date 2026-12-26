@@ -21,3 +21,45 @@ test "wire encoding: large totals keep every digit and invalid forms fail closed
     assert_true(@moon-settle.reconcile_json(bad).contains("\"error\""), msg=bad)
   }
 }
+
+///|
+test "strict document schema, range checks and exact witness encoding" {
+  let valid =
+    #|{"window":2,"max_parts":2,"budget":5000,
+    #|"batches":[{"id":"A","account":"Z","currency":"EUR","gross":"10","refund":"2","fee":"1","day":0}],
+    #|"credits":[{"id":"B","account":"Z","currency":"EUR","amount":"7","day":2}]}
+  let out = @moon-settle.reconcile_json(valid)
+  assert_true(
+    out.contains("\"status\":\"unique\"") && out.contains("\"amount\":\"7\""),
+  )
+  let limit = @moon-settle.reconcile_json(valid.replace(old="5000", new="1"))
+  assert_true(
+    limit.contains("\"status\":\"limit\"") && limit.contains("\"plans\":[]"),
+  )
+  for
+    invalid in [
+      valid.replace(old="5000", new="\"5000\""),
+      valid.replace(old="5000", new="5000000000"),
+      valid.replace(old="\"credits\"", new="\"receipts\""),
+      valid.replace(old="\"day\":2", new="\"day\":2.1"),
+      valid.replace(old="\"day\":2", new="\"day\":2,\"other\":1"),
+      valid.replace(old="\"account\":\"Z\"", new="\"account\":3"),
+      " ".repeat(524289),
+    ] {
+    assert_true(@moon-settle.reconcile_json(invalid).has_prefix("{\"error\":"))
+  }
+}
+
+///|
+test "wire format preserves both competing assignments" {
+  let raw =
+    #|{"window":1,"max_parts":1,"budget":5000,
+    #|"batches":[{"id":"A","account":"Z","currency":"EUR","gross":"7","refund":"0","fee":"0","day":0},
+    #|           {"id":"B","account":"Z","currency":"EUR","gross":"7","refund":"0","fee":"0","day":0}],
+    #|"credits":[{"id":"X","account":"Z","currency":"EUR","amount":"7","day":1},
+    #|           {"id":"Y","account":"Z","currency":"EUR","amount":"7","day":1}]}
+  let out = @moon-settle.reconcile_json(raw)
+  assert_true(out.contains("\"status\":\"ambiguous\""))
+  assert_true(out.contains("\"batches\":[\"A\"],\"credits\":[\"X\"]"))
+  assert_true(out.contains("\"batches\":[\"A\"],\"credits\":[\"Y\"]"))
+}
