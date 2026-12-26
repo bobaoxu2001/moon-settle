@@ -19,21 +19,45 @@ test "stars: pair once, merge, split, inclusive lag, no early credit" {
     line("e", 60L, day=4),
   ]
   assert_true(
-    candidates(rows, 3, sample, { left: 500, }) ==
+    candidates(
+      rows,
+      3,
+      day_index(rows, 0, 3),
+      day_index(rows, 3, rows.length()),
+      sample,
+      { left: 500, },
+    ) ==
     Some([[0, 3], [1, 4], [2, 3, 4], [2, 5], [5, 0, 1]]),
   )
   assert_true(
-    candidates(rows, 3, { ..sample, max_parts: 1, }, { left: 500, }) ==
+    candidates(
+      rows,
+      3,
+      day_index(rows, 0, 3),
+      day_index(rows, 3, rows.length()),
+      { ..sample, max_parts: 1, },
+      { left: 500, },
+    ) ==
     Some([[0, 3], [1, 4], [2, 5]]),
   )
-  assert_true(candidates(rows, 3, sample, { left: 2, }) is None)
+  assert_true(
+    candidates(
+      rows,
+      3,
+      day_index(rows, 0, 3),
+      day_index(rows, 3, rows.length()),
+      sample,
+      { left: 2, },
+    )
+    is None,
+  )
 }
 
 ///|
 test "same amounts yield separate witnesses, with no permutation duplicates" {
   let rows = [line("x", 6L), line("a", 3L), line("b", 3L), line("c", 3L)]
   assert_true(
-    candidates(rows, 1, sample, { left: 500, }) ==
+    candidates(rows, 1, [0], [1, 2, 3], sample, { left: 500, }) ==
     Some([[0, 1, 2], [0, 1, 3], [0, 2, 3]]),
   )
 }

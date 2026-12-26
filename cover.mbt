@@ -1,29 +1,71 @@
 ///|
-/// A cover contains indices into the candidate list. Two different covers
-/// suffice to prove ambiguity. None means uniqueness was never decided.
+/// Row -> group IDs. A group connects all its rows into the same component.
+fn incident(size : Int32, choices : Array[Array[Int32]]) -> Array[Array[Int32]] {
+  let links : Array[Array[Int32]] = Array::makei(size, _ => [])
+  for index, group in choices {
+    for r in group {
+      links[r].push(index)
+    }
+  }
+  links
+}
+
+///|
+/// Visit each incidence at most twice. Solving disconnected components
+/// separately avoids the Cartesian product of unrelated assignments.
+fn components(
+  links : Array[Array[Int32]],
+  choices : Array[Array[Int32]],
+) -> Array[Array[Int32]] {
+  let seen = Array::make(links.length(), false)
+  let used = Array::make(choices.length(), false)
+  let parts = []
+  for start in 0..<links.length() {
+    if seen[start] {
+      continue
+    }
+    seen[start] = true
+    let rows = [start]
+    let mut cursor = 0
+    while cursor < rows.length() {
+      for g in links[rows[cursor]] {
+        if used[g] {
+          continue
+        }
+        used[g] = true
+        for i in choices[g] {
+          if !seen[i] {
+            seen[i] = true
+            rows.push(i)
+          }
+        }
+      }
+      cursor += 1
+    }
+    parts.push(rows)
+  }
+  parts
+}
+
+///|
+/// Find up to two exact covers within one connected component. None
+/// means a search limit, Some([]) means a proven contradiction.
 fn covers(
-  size : Int32,
+  order : Array[Int32],
+  by_row : Array[Array[Int32]],
   choices : Array[Array[Int32]],
   fuel : Fuel,
 ) -> Array[Array[Int32]]? {
-  let by_row : Array[Array[Int32]] = Array::makei(size, _ => [])
-  for index, group in choices {
-    for r in group {
-      by_row[r].push(index)
-    }
-  }
-  // A static rarest-first order gives deterministic pivots across branches.
-  let order = Array::makei(size, i => i)
   order.sort_by_key(i => (by_row[i].length(), i))
-  let used = Array::make(size, false)
+  let used = Array::make(by_row.length(), false)
   let results = []
   let path = []
   fn walk(start : Int32) -> Bool {
     let mut pivot = start
-    while pivot < size && used[order[pivot]] {
+    while pivot < order.length() && used[order[pivot]] {
       pivot += 1
     }
-    if pivot == size {
+    if pivot == order.length() {
       results.push(path.copy())
       return true
     }

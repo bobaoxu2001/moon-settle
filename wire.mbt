@@ -15,6 +15,7 @@ pub impl ToJson for Report with fn to_json(self) {
     "delta": @json.to_json(self.delta),
     "steps": @json.to_json(self.steps),
     "status": @json.to_json(status),
+    "diagnosis": @json.to_json(self.diagnosis),
     "plans": @json.to_json(self.plans),
   }
 }

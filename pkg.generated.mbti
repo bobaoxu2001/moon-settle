@@ -39,6 +39,15 @@ pub(all) struct Credit {
   amount : Int64
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) struct Diagnosis {
+  code : String
+  batches : Array[String]
+  credits : Array[String]
+  min_window : Int32?
+}
+pub impl @json.ToJson for Diagnosis
+
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Group {
   batches : Array[String]
@@ -61,6 +70,7 @@ pub(all) struct Report {
   received : Int64
   delta : Int64
   steps : Int32
+  diagnosis : Diagnosis
   status : Status
   plans : Array[Array[Group]]
 }

@@ -52,12 +52,12 @@ fn first_day(rows : Array[Row], idx : Array[Int32], day : Int32) -> Int32 {
 fn candidates(
   rows : Array[Row],
   split : Int32,
+  left : Array[Int32],
+  right : Array[Int32],
   policy : Policy,
   fuel : Fuel,
 ) -> Array[Array[Int32]]? {
   let out = []
-  let left = day_index(rows, 0, split)
-  let right = day_index(rows, split, rows.length())
   for center, row in rows {
     let is_batch = center < split
     if !is_batch && (policy.max_parts == 1 || split < 2) {

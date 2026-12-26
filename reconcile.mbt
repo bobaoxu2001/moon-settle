@@ -28,6 +28,7 @@ pub(all) struct Report {
   received : Int64
   delta : Int64
   steps : Int32
+  diagnosis : Diagnosis
   status : Status
   plans : Array[Array[Group]]
 }
@@ -54,21 +55,82 @@ fn solve(
   split : Int32,
   policy : Policy,
   fuel : Fuel,
-) -> (Status, Array[Array[Group]]) {
-  guard candidates(rows, split, policy, fuel) is Some(groups) else {
-    return (Limit, [])
+) -> (Status, Array[Array[Group]], Diagnosis) {
+  let left = day_index(rows, 0, split)
+  let right = day_index(rows, split, rows.length())
+  if timing_failure(rows, split, left, right, policy.window) is Some(issue) {
+    return (Impossible, [], issue)
   }
-  guard covers(rows.length(), groups, fuel) is Some(witnesses) else {
-    return (Limit, [])
+  guard candidates(rows, split, left, right, policy, fuel) is Some(groups) else {
+    return (Limit, [], reason("budget"))
   }
-  let status : Status = match witnesses.length() {
-    0 => Impossible
-    1 => Unique
-    _ => Ambiguous
+  let links = incident(rows.length(), groups)
+  let orphan = []
+  for i, options in links {
+    if options.is_empty() {
+      orphan.push(i)
+    }
+  }
+  if !orphan.is_empty() {
+    return (Impossible, [], affected("amount", rows, split, orphan))
+  }
+  let parts = components(links, groups)
+  // No group crosses a component, so every component must balance.
+  for part in parts {
+    let mut delta = 0L
+    for r in part {
+      delta += if r < split { -rows[r].amount } else { rows[r].amount }
+    }
+    if delta != 0L {
+      return (Impossible, [], affected("conflict", rows, split, part))
+    }
+  }
+  let first = []
+  let second = []
+  let changed = Array::make(rows.length(), false)
+  let mut multiple = false
+  for part in parts {
+    guard covers(part, links, groups, fuel) is Some(found) else {
+      return (Limit, [], reason("budget"))
+    }
+    if found.is_empty() {
+      return (Impossible, [], affected("conflict", rows, split, part))
+    }
+    first.append(found[0][:])
+    // A second global plan needs to differ in only one component.
+    // Still require a complete solution for every remaining component.
+    if !multiple && found.length() == 2 {
+      multiple = true
+      second.append(found[1][:])
+      let selected = Array::make(groups.length(), false)
+      for g in found[1] {
+        selected[g] = true
+      }
+      for g in found[0] {
+        if !selected[g] {
+          for i in groups[g] {
+            changed[i] = true
+          }
+        }
+      }
+    } else {
+      second.append(found[0][:])
+    }
+  }
+  let plan = first.map(i => explain(rows, split, groups[i]))
+  if !multiple {
+    return (Unique, [plan], reason("unique"))
+  }
+  let ids = []
+  for i, diff in changed {
+    if diff {
+      ids.push(i)
+    }
   }
   (
-    status,
-    witnesses.map(path => path.map(i => explain(rows, split, groups[i]))),
+    Ambiguous,
+    [plan, second.map(i => explain(rows, split, groups[i]))],
+    affected("ambiguous", rows, split, ids),
   )
 }
 
@@ -88,8 +150,8 @@ fn Bucket::report(
   let expected = self.left.fold(init=0L, (a, b) => a + b.amount)
   let received = self.right.fold(init=0L, (a, c) => a + c.amount)
   let fuel : Fuel = { left: policy.budget, }
-  let (status, plans) = if expected != received {
-    (Status::Impossible, [])
+  let (status, plans, diagnosis) = if expected != received {
+    (Status::Impossible, [], reason("delta"))
   } else {
     self.left.sort_by_key(r => r.id)
     self.right.sort_by_key(r => r.id)
@@ -103,6 +165,7 @@ fn Bucket::report(
     delta: received - expected,
     steps: policy.budget - fuel.left,
     status,
+    diagnosis,
     plans,
   }
 }
