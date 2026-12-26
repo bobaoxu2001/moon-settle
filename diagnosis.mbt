@@ -15,7 +15,12 @@ pub impl ToJson for Diagnosis with fn to_json(self) {
     "code": @json.to_json(self.code),
     "batches": @json.to_json(self.batches),
     "credits": @json.to_json(self.credits),
-    "min_window": @json.to_json(self.min_window),
+    // Public JSON uses a nullable number. The generic Option codec
+    // encodes a present value as a single-element array.
+    "min_window": match self.min_window {
+      Some(days) => @json.to_json(days)
+      None => @json.null
+    },
   }
 }
 

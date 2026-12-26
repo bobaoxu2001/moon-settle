@@ -91,3 +91,19 @@ test "the larger evidence file allowance does not apply to bare requests" {
   let raw = " ".repeat(524289) + "{}"
   assert_true(@moon-settle.read_request(raw).contains("request too large"))
 }
+
+///|
+test "the minimum lag is a JSON integer for late arrivals and null otherwise" {
+  let input =
+    #|{"window":3,"max_parts":2,"budget":50000,
+    #|"batches":[{"id":"S","account":"A","currency":"CNY","day":1,"gross":"5","refund":"0","fee":"0"}],
+    #|"credits":[{"id":"C","account":"A","currency":"CNY","day":5,"amount":"5"}]}
+  let late = @moon-settle.reconcile_json(input)
+  assert_true(late.contains("\"min_window\":4"), msg=late)
+  for day in ["0", "4"] {
+    let other = @moon-settle.reconcile_json(
+      input.replace(old="\"day\":5", new="\"day\":\{day}"),
+    )
+    assert_true(other.contains("\"min_window\":null"), msg=other)
+  }
+}

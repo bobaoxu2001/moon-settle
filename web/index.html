@@ -503,6 +503,7 @@
         document.querySelectorAll("tr.review").forEach(r => r.classList.remove("review"));
       }
       function changed() {
+        feedback("");
         revision++;
         if (dirty) return;
         dirty = true;
@@ -1017,7 +1018,6 @@
       document.addEventListener("input", event => {
         if (event.target.type === "file") { el("csv-error").hidden = true; return; }
         if (event.target.tagName === "SELECT") return;
-        feedback("");
         if (settings.includes(event.target.id)) describePolicy();
         changed();
       });
