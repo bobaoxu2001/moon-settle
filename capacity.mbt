@@ -103,28 +103,35 @@ fn exchange_classes(
 }
 
 ///|
-/// Follow internal edges of a nontrivial SCC to the first repeated
-/// vertex. Discard the lead-in, rotate just the cycle. No artificial
-/// permutations of capacity slots count as alternative plans.
+/// Search inside the SCC for a shortest exchange cycle through start.
+/// The cycle must include this exact center to witness its variability.
+/// A nontrivial SCC always contains such a return path.
 fn exchange_cycle(
   graph : Array[Array[Int32]],
   label : Array[Int32],
   start : Int32,
 ) -> Array[Int32] {
-  let position = Array::make(graph.length(), -1)
-  let walk = []
-  let mut v = start
-  while position[v] == -1 {
-    position[v] = walk.length()
-    walk.push(v)
+  let via = Array::make(graph.length(), -1)
+  let queue = [start]
+  let mut cursor = 0
+  while via[start] < 0 && cursor < queue.length() {
+    let v = queue[cursor]
+    cursor += 1
     for next in graph[v] {
-      if label[v] == label[next] {
-        v = next
-        break
+      if label[next] == label[start] && via[next] < 0 {
+        via[next] = v
+        queue.push(next)
       }
     }
   }
-  walk[position[v]:].to_owned()
+  let path = [start]
+  let mut v = via[start]
+  while v != start {
+    path.push(v)
+    v = via[v]
+  }
+  path.rev_in_place()
+  path
 }
 
 ///|
@@ -223,7 +230,9 @@ fn constrained_assignment(
     plan.push(explain(rows, split, [center] + assignment.filled[center]))
     if size[label[center]] > 1 {
       audit.marks.push("variable")
-      if seed is None {
+      if seed is None ||
+        audit.focus == center ||
+        assignment.filled[center].contains(audit.focus) {
         seed = Some(center)
       }
     } else {

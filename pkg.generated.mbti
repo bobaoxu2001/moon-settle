@@ -9,9 +9,9 @@ import {
 // Values
 pub fn read_request(String) -> String
 
-pub fn reconcile(Array[Batch], Array[Credit], Policy, links? : Array[Link]) -> Result[Array[Report], String]
+pub fn reconcile(Array[Batch], Array[Credit], Policy, links? : Array[Link], focus? : String) -> Result[Array[Report], String]
 
-pub fn reconcile_json(String) -> String
+pub fn reconcile_json(String, focus? : String) -> String
 
 pub fn validate(Array[Batch], Array[Credit], Policy) -> Result[Unit, String]
 

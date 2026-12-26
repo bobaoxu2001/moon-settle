@@ -78,7 +78,7 @@ fn ordered_pairs(
         rows[r[i]].day - rows[l[i - 1]].day <= policy.window {
         audit.marks[i - 1] = "variable"
         audit.marks[i] = "variable"
-        if swap is None {
+        if swap is None || l[i - 1] == audit.focus || l[i] == audit.focus {
           swap = Some(i)
         }
       }

@@ -24,3 +24,10 @@ pub fn read_csv(
 ) -> String {
   @csv.read_csv(batches, credits, { window, max_parts, budget, })
 }
+
+///|
+/// Request a counterexample specifically changing one variable group.
+#export_name("illustrate")
+pub fn illustrate(raw : String, batch : String) -> String {
+  @engine.reconcile_json(raw, focus=batch)
+}

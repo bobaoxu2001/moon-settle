@@ -183,11 +183,11 @@ pub fn read_request(raw : String) -> String {
 ///|
 /// Strict JSON boundary for external tools. Return either {"reports":[...]}
 /// or {"error":"..."}. Reject duplicate keys and unknown fields.
-pub fn reconcile_json(raw : String) -> String {
+pub fn reconcile_json(raw : String, focus~ : String = "") -> String {
   match decode_request(raw, false) {
     Err(msg) => reject(msg)
     Ok((q, links)) =>
-      match reconcile(q.batches, q.credits, q.policy(), links~) {
+      match reconcile(q.batches, q.credits, q.policy(), links~, focus~) {
         Err(msg) => reject(msg)
         Ok(reports) => {
           let obj : Json = { "reports": @json.to_json(reports) }

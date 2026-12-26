@@ -105,6 +105,7 @@ fn Rules::allows(self : Rules, group : Array[Int32]) -> Bool {
 /// Per-group decisions refer to the first complete plan. Auxiliary
 /// searches draw only on the fuel left by the main classification.
 priv struct Audit {
+  focus : Int32
   marks : Array[String]
   mut spent : Int32
 }

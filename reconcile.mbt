@@ -116,9 +116,9 @@ fn solve(
   }
   let pending = []
   let first = []
-  let second = []
-  let changed = Array::make(rows.length(), false)
-  let mut multiple = false
+  // A single component replacement suffices. Retain an alternative
+  // touching the requested batch if we prove its group can change.
+  let mut replacement = None
   for part in parts {
     guard covers(part, links, groups, fuel) is Some(found) else {
       return (Limit, [], reason("budget"))
@@ -134,38 +134,24 @@ fn solve(
       }
     } else {
       pending.push((part, offset, found[0]))
+      let mut preferred = false
       for index in found[0] {
-        audit.marks.push(
-          if found[1].contains(index) {
-            "unknown"
-          } else {
-            "variable"
-          },
-        )
-      }
-    }
-    // A second global plan needs to differ in only one component.
-    // Still require a complete solution for every remaining component.
-    if !multiple && found.length() == 2 {
-      multiple = true
-      second.append(found[1][:])
-      let selected = Array::make(groups.length(), false)
-      for g in found[1] {
-        selected[g] = true
-      }
-      for g in found[0] {
-        if !selected[g] {
-          for i in groups[g] {
-            changed[i] = true
+        if found[1].contains(index) {
+          audit.marks.push("unknown")
+        } else {
+          audit.marks.push("variable")
+          if groups[index].contains(audit.focus) {
+            preferred = true
           }
         }
       }
-    } else {
-      second.append(found[0][:])
+      if replacement is None || preferred {
+        replacement = Some((offset, found[0].length(), found[1]))
+      }
     }
   }
   let plan = first.map(i => explain(rows, split, groups[i]))
-  if !multiple {
+  if replacement is None {
     return (Unique, [plan], reason("unique"))
   }
   // Only after every component has a witness do we spend spare steps
@@ -190,16 +176,23 @@ fn solve(
           for k, other in base_cover {
             if !alternative.contains(other) {
               audit.marks[offset + k] = "variable"
+              if groups[other].contains(audit.focus) {
+                replacement = Some((offset, base_cover.length(), alternative))
+              }
             }
           }
       }
     }
   }
   audit.spent = before - fuel.left
+  let (begin, count, alternate) = replacement.unwrap()
+  let second = first[:begin].to_owned()
+  second.append(alternate[:])
+  second.append(first[begin + count:])
   let ids = []
-  for i, diff in changed {
-    if diff {
-      ids.push(i)
+  for group in first[begin:begin + count] {
+    if !alternate.contains(group) {
+      ids.append(groups[group][:])
     }
   }
   (
@@ -222,16 +215,18 @@ fn Bucket::report(
   account : String,
   currency : String,
   policy : Policy,
+  focus : String,
 ) -> Report {
   let expected = self.left.fold(init=0L, (a, b) => a + b.amount)
   let received = self.right.fold(init=0L, (a, c) => a + c.amount)
   let fuel : Fuel = { left: policy.budget, }
-  let audit : Audit = { marks: [], spent: 0, }
+  self.left.sort_by_key(r => r.id)
+  self.right.sort_by_key(r => r.id)
+  let selected = self.left.search_by(r => r.id == focus).unwrap_or(-1)
+  let audit : Audit = { marks: [], spent: 0, focus: selected, }
   let (status, plans, why) = if expected != received {
     (Status::Impossible, [], reason("delta"))
   } else {
-    self.left.sort_by_key(r => r.id)
-    self.right.sort_by_key(r => r.id)
     solve(
       self.left + self.right,
       self.left.length(),
@@ -271,18 +266,25 @@ fn Bucket::report(
 ///|
 /// Require full coverage independently per account and currency. Windows
 /// apply to each batch-credit edge, including every member of a merge.
+/// To see a second plan changing a particular variable group, set focus
+/// to a batch ID in that group. It cannot change the first plan, budget,
+/// group labels or verdict. The empty string selects the default witness.
 /// Input ordering does not affect the result, even under a tight budget.
 pub fn reconcile(
   batches : Array[Batch],
   credits : Array[Credit],
   policy : Policy,
   links~ : Array[Link] = [],
+  focus~ : String = "",
 ) -> Result[Array[Report], String] {
   if validate(batches, credits, policy) is Err(reason) {
     return Err(reason)
   }
   if check_links(batches, credits, links) is Err(msg) {
     return Err(msg)
+  }
+  if !focus.is_empty() && !batches.any(b => b.id == focus) {
+    return Err("focus: unknown batch ID")
   }
   let buckets : Map[(String, String), Bucket] = Map([])
   fn bucket(key : (String, String)) -> Bucket {
@@ -315,5 +317,5 @@ pub fn reconcile(
   }
   let keys = buckets.keys().to_array()
   keys.sort()
-  Ok(keys.map(key => buckets[key].report(key.0, key.1, policy)))
+  Ok(keys.map(key => buckets[key].report(key.0, key.1, policy, focus)))
 }

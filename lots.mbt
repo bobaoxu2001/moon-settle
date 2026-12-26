@@ -34,7 +34,7 @@ fn ordered_lots(
   }
   let mut pos = 0
   let mut swap = None
-  let groups = []
+  let groups : Array[Array[Int32]] = []
   for k, center in centers {
     if !fuel.take() {
       return Some((Limit, [], reason("budget")))
@@ -52,7 +52,10 @@ fn ordered_lots(
       if fits(centers[k - 1], lots[pos]) && fits(center, lots[pos - 1]) {
         audit.marks[k - 1] = "variable"
         audit.marks[k] = "variable"
-        if swap is None {
+        if swap is None ||
+          center == audit.focus ||
+          groups[k - 1].contains(audit.focus) ||
+          lots[pos:pos + count].contains(audit.focus) {
           swap = Some(k)
         }
       }
