@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+  <title>MoonSettle · 净额到账核对</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #152d37;
+      --muted: #516771;
+      --line: #d7e1e1;
+      --teal: #006f61;
+      --paper: #f3f6f5;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    }
+    * { box-sizing: border-box }
+    body {
+      margin: 0; background: var(--paper); color: var(--ink);
+      font: 15px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    h1, h2, h3, p, dl, dd { margin: 0 }
+    h1 { font-size: clamp(25px, 3.5vw, 34px); line-height: 1.3; margin: 24px 0 6px }
+    h2 { font-size: 18px }
+    h3 { font-size: 15px }
+    button, input { font: inherit; color: inherit }
+    button { border: 1px solid var(--line); background: white; border-radius: 7px; cursor: pointer; padding: 7px 14px; font-size: 14px }
+    button:hover { background: #edf6f3; border-color: #8bbdb4 }
+    button:active { transform: translateY(1px) }
+    button:focus-visible, input:focus, summary:focus-visible { outline: 3px solid #349bce; outline-offset: 1px }
+    .wrap { width: min(1240px, 94%); margin: auto }
+    header { background: #102e39; color: white; padding: 22px 0 28px }
+    .bar, .heading, .actions, .flow, .examples { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+    .bar, .heading, .actions { justify-content: space-between }
+    .brand { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 720; letter-spacing: -.5px }
+    .local { font-size: 13px; color: #a5eee0 }
+    .local::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #72d5c0 }
+    header p { color: #c2d8dc; font-size: 14px }
+    .examples { gap: 6px; margin: 22px 0 14px }
+    .examples button[aria-pressed="true"], .primary { color: white; background: var(--teal); border-color: var(--teal); font-weight: 650 }
+    .examples button[aria-pressed="true"]:hover, .primary:hover { background: #01594f }
+    .examples span { margin-right: 6px; font-size: 14px; font-weight: 650 }
+    .layout { display: grid; grid-template-columns: 1.66fr 1fr; align-items: start; gap: 18px }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: white; padding: 22px }
+    .hint, .note, dt, footer, .steps { font-size: 13px; color: var(--muted) }
+    .hint { margin: 6px 0 20px }
+    .note { margin-top: 8px }
+    .editor { margin: 18px 0 }
+    .subtle { color: var(--teal); padding: 4px 8px; border-color: transparent; font-weight: 600; font-size: 13px }
+    .scroll { overflow: auto; padding: 3px; margin: 5px -3px 0 }
+    table { width: 100%; table-layout: fixed; border-spacing: 0; font-size: 13px }
+    #batches { min-width: 586px }
+    #credits { min-width: 430px }
+    th, td { text-align: left; padding: 4px }
+    th { background: var(--paper); color: var(--muted); font-weight: 500; padding: 7px }
+    th:last-child { width: 36px }
+    th:nth-child(3), th:nth-child(4) { width: 68px }
+    td { border-bottom: 1px solid #e8eeee }
+    input { background: #fff; border: 1px solid #d3dede; font: 14px var(--mono); border-radius: 5px; padding: 8px 6px; width: 100%; min-width: 0 }
+    td input { border-color: transparent; padding: 7px 3px }
+    td input:hover { border-color: #91b7b2 }
+    td input:focus { background: #f1fbf9 }
+    .num { text-align: right }
+    .remove { font: 18px/1 system-ui; padding: 4px; color: var(--muted); border-color: transparent }
+    .remove:hover { color: #a12819; background: #fff3ec; border-color: #edcbbe }
+    .settings { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px }
+    label { font-size: 13px; color: var(--muted); line-height: 1.5 }
+    label input { color: var(--ink); margin-top: 5px }
+    .actions { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px }
+    .primary { padding: 10px 24px; font-size: 15px }
+    .report { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; overflow-wrap: anywhere }
+    .report h3 { font-family: var(--mono) }
+    .badge { background: #e7f6ee; color: #00684f; padding: 4px 9px; font-size: 13px; font-weight: 700; border-radius: 6px }
+    .ambiguous, .limit { background: #fff1d6; color: #844a00 }
+    .impossible { background: #fdece6; color: #9b3519 }
+    dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px 0; gap: 8px }
+    dd { font: 620 clamp(15px, 1.8vw, 22px)/1.4 var(--mono); margin-top: 4px }
+    .explain { font-size: 14px; margin: 12px 0 }
+    .plan { padding: 13px; background: var(--paper); border-radius: 8px; margin: 12px 0 }
+    .plan strong { font-size: 13px; color: var(--muted) }
+    .flow { font: 13px/1.6 var(--mono); padding: 9px 0; gap: 7px }
+    .flow + .flow { border-top: 1px dashed #c9d7d7 }
+    .flow:last-child { padding-bottom: 0 }
+    .flow b { color: var(--teal); margin-left: auto }
+    .ids { background: #fff; border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; unicode-bidi: isolate }
+    .message { font-size: 14px; background: #fff6e6; color: #764400; border-radius: 8px; margin-top: 16px; padding: 14px; overflow-wrap: anywhere }
+    .error { color: #952d1d; background: #fff0ec }
+    details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px }
+    summary { color: var(--teal); cursor: pointer; font-size: 13px; font-weight: 600 }
+    pre { font: 13px/1.55 var(--mono); max-height: 350px; overflow: auto; background: #102e39; color: #dcf4f0; padding: 14px; border-radius: 6px }
+    footer { padding: 16px 0 26px }
+    @media (max-width: 1090px) { .layout { grid-template-columns: 1fr } }
+    @media (max-width: 670px) {
+      .wrap { width: 94% }
+      .panel { padding: 14px }
+      .examples { margin-top: 14px }
+      .examples span { width: 100% }
+      .examples button { padding: 7px 10px }
+      .settings { gap: 6px }
+      label { font-size: 12px }
+      .brand { font-size: 16px }
+      .local { font-size: 12px }
+      .scroll { padding-bottom: 7px }
+      .editor .heading::after { content: "左右滑动查看全部列"; width: 100%; font-size: 12px; color: var(--muted) }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="bar">
+        <div class="brand">
+          <svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="#8be1cf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7h5l9 9h10m-24 9h5l5-5m9-9 5 5-5 5"/>
+          </svg>
+          MoonSettle
+        </div>
+        <span class="local">离线运行 · 数据仅在本页处理</span>
+      </div>
+      <h1>净额到账核对</h1>
+      <p>当银行流水没有批次号，哪几笔结算能解释这笔到账？按账户与币种分组，比较所有记录能否逐笔配平。</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <nav class="examples" aria-label="示例场景"><span>切换示例</span></nav>
+    <div class="layout">
+      <section class="panel">
+        <div class="heading">
+          <h2 id="scenario"></h2>
+          <button id="reset" class="subtle">还原示例</button>
+        </div>
+        <p id="prompt" class="hint"></p>
+        <div class="editor">
+          <div class="heading"><h3>结算批次</h3><button id="add-batch" class="subtle">＋ 添加批次</button></div>
+          <div class="scroll"><table id="batches" aria-label="结算批次"></table></div>
+          <p class="note">净额 = 毛额 − 退款 − 手续费。所有金额均填最小货币单位的整数，人民币以分计。</p>
+        </div>
+        <div class="editor">
+          <div class="heading"><h3>银行入账</h3><button id="add-credit" class="subtle">＋ 添加入账</button></div>
+          <div class="scroll"><table id="credits" aria-label="银行入账"></table></div>
+          <p class="note">天数从同一基准日 0 开始。到账日不能早于结算日，两者之差须在窗口内。</p>
+        </div>
+        <div class="settings">
+          <label>到账窗口（天）<input id="window" inputmode="numeric"></label>
+          <label>最多拆合笔数<input id="max_parts" inputmode="numeric"></label>
+          <label>搜索步数上限<input id="budget" inputmode="numeric"></label>
+        </div>
+        <p class="note">窗口 0–365 天。拆合笔数 1–6，设为 1 时只允许一对一。每组搜索 1–200,000 步。</p>
+        <details>
+          <summary>输入规则</summary>
+          <p class="note">两表共 1–256 行，每张表内编号不能重复。账户和编号均需填写，不可带首尾空格，最长 128 个 UTF-16 编码单元。币种用三个大写英文字母，天数为 0–1,000,000 的整数。</p>
+          <p class="note">单个金额字段为 0–9,000,000,000,000,000 的整数，不要填千位分隔符。批次净额与银行入账额必须大于零。</p>
+        </details>
+        <div class="actions">
+          <span class="steps">点击单元格修改 · Ctrl / ⌘ + Enter 运行</span>
+          <button id="run" class="primary">运行核对 →</button>
+        </div>
+      </section>
+      <section class="panel" id="result" aria-label="核对结果">
+        <h2>核对结果</h2>
+        <p class="note">每笔记录须恰好使用一次。差额为实收减应收，合计一致也可能无法逐笔配平。</p>
+        <div id="reports" aria-live="polite"></div>
+        <details id="raw" hidden>
+          <summary>查看输入与结果 JSON</summary>
+          <pre id="json"></pre>
+        </details>
+      </section>
+    </div>
+    <footer>示例均为虚构数据。切换或还原示例会替换当前编辑内容，刷新后不保留数据。请只使用脱敏记录。</footer>
+  </main>
+  <script>
+/*__MOONBIT_BUNDLE__*/
+  </script>
+  <script>
+    (() => {
+      "use strict";
+      const el = id => document.getElementById(id);
+      const make = (tag, text, cls) => {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        if (cls) node.className = cls;
+        return node;
+      };
+      const batch = (id, day, gross, refund = "0", fee = "0") =>
+        ({id, account: "ST01", currency: "CNY", day, gross, refund, fee});
+      const credit = (id, day, amount) =>
+        ({id, account: "ST01", currency: "CNY", day, amount});
+      const examples = [
+        {
+          name: "合并到账", title: "两批结算，一笔入账",
+          prompt: "两批净额分别为 9,750 和 5,250 分。试着将最多拆合笔数改成 1，观察结果如何变化。",
+          batches: [batch("B01", 1, "10000", "100", "150"), batch("B02", 2, "5500", "200", "50")],
+          credits: [credit("C01", 3, "15000")]
+        },
+        {
+          name: "拆分到账", title: "一批结算，分两次入账",
+          prompt: "结算后第 1 天和第 3 天分别收到一笔款项。把到账窗口缩短到 2 天再运行。",
+          batches: [batch("B01", 1, "12000", "500", "300")],
+          credits: [credit("C01", 2, "7000"), credit("C02", 4, "4200")]
+        },
+        {
+          name: "多种解法", title: "相同金额，如何区分归属？",
+          prompt: "两笔净额相同的批次都能解释两笔入账。把第一笔到账日改为 1，看看日期能否排除一种解释。",
+          batches: [batch("B01", 1, "5100", "0", "100"), batch("B02", 2, "5000")],
+          credits: [credit("C01", 2, "5000"), credit("C02", 3, "5000")]
+        },
+        {
+          name: "超出窗口", title: "总额一致，款项迟到",
+          prompt: "款项在结算后第 4 天到账。保持金额不变，将到账窗口从 3 天放宽到 4 天。",
+          batches: [batch("B01", 1, "9000")], credits: [credit("C01", 5, "9000")]
+        },
+        {
+          name: "搜索中止", title: "搜索还没有完成",
+          prompt: "这里把搜索步数限制为 1。将上限改为 50000，重新核对后再判断是否有唯一解。",
+          batches: [batch("B01", 1, "3200"), batch("B02", 2, "700"), batch("B03", 3, "2100")],
+          credits: [credit("C01", 3, "3900"), credit("C02", 4, "2100")], budget: 1
+        },
+        {
+          name: "输入错误", title: "银行流水编号重复",
+          prompt: "两笔入账都使用 C01。将第二笔编号修正为 C02，再次核对。",
+          batches: [batch("B01", 1, "5500")],
+          credits: [credit("C01", 2, "3000"), credit("C01", 3, "2500")]
+        }
+      ];
+      const settings = ["window", "max_parts", "budget"];
+      const labels = {id: "编号", account: "账户", currency: "币种", day: "天数", gross: "毛额",
+        refund: "退款", fee: "手续费", amount: "入账额", window: "到账窗口", max_parts: "最多拆合笔数", budget: "搜索步数上限"};
+      const columns = {
+        batches: Object.keys(batch("", 0, "")),
+        credits: Object.keys(credit("", 0, ""))
+      };
+      const states = {
+        unique: ["唯一解", "在当前约束下，只有一种方案能完整解释该组流水。"],
+        ambiguous: ["存在多解", "至少有两种完整方案。下方展示两种解释，请结合外部凭证确认归属。"],
+        impossible: ["无法配平", "没有满足当前约束的完整方案。请检查差额、到账日期、分组及拆合限制。"],
+        limit: ["达到步数上限", "搜索尚未完成，无法确认是否有唯一解。可提高步数上限后再试。"]
+      };
+      let current = 0;
+      let dirty = false;
+      function clearReport() {
+        el("reports").replaceChildren();
+        el("raw").hidden = true;
+        el("json").textContent = "";
+      }
+      function changed() {
+        if (dirty) return;
+        dirty = true;
+        clearReport();
+        el("reports").append(make("p", "输入已修改，请重新运行核对。", "message"));
+      }
+      function addRow(kind, item) {
+        const row = el(kind).tBodies[0].insertRow();
+        for (const key of columns[kind]) {
+          const field = make("input");
+          field.value = item[key];
+          field.autocomplete = "off";
+          field.spellcheck = false;
+          field.setAttribute("aria-label", labels[key]);
+          if (!["id", "account", "currency"].includes(key)) {
+            field.inputMode = "numeric";
+            field.className = "num";
+          }
+          row.insertCell().append(field);
+        }
+        const remove = make("button", "×", "remove");
+        remove.setAttribute("aria-label", "删除此行");
+        remove.onclick = () => { row.remove(); changed(); };
+        row.insertCell().append(remove);
+        return row;
+      }
+      function appendRow(kind) {
+        const rows = Array.from(el(kind).tBodies[0].rows);
+        const used = new Set(rows.map(row => row.querySelector("input").value));
+        const isBatch = kind === "batches";
+        let n = 1;
+        let id;
+        do { id = (isBatch ? "B" : "C") + String(n++).padStart(2, "0"); } while (used.has(id));
+        const item = isBatch ? batch(id, 1, "") : credit(id, 2, "");
+        if (rows.length) {
+          const fields = rows[rows.length - 1].querySelectorAll("input");
+          item.account = fields[1].value;
+          item.currency = fields[2].value;
+          item.day = fields[3].value;
+        }
+        const row = addRow(kind, item);
+        changed();
+        row.cells[4].querySelector("input").focus();
+      }
+      function numberValue(raw, name) {
+        if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+          throw new Error(name + "应为非负整数，请检查输入。");
+        }
+        return Number(raw);
+      }
+      function readInput() {
+        const data = {};
+        for (const [kind, keys] of Object.entries(columns)) {
+          data[kind] = Array.from(el(kind).tBodies[0].rows, (row, idx) => {
+            const item = {};
+            const fields = row.querySelectorAll("input");
+            keys.forEach((key, i) => {
+              const value = fields[i].value;
+              const name = (kind === "batches" ? "批次" : "入账") + "第 " + (idx + 1) + " 行的" + labels[key];
+              if (!value) throw new Error(name + "不能为空。");
+              item[key] = key === "day" ? numberValue(value, name) : value;
+            });
+            return item;
+          });
+        }
+        for (const key of settings) data[key] = numberValue(el(key).value.trim(), labels[key]);
+        return data;
+      }
+      const format = value => value.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      function showReport(report) {
+        const card = make("article", undefined, "report");
+        const header = make("div", undefined, "heading");
+        const [label, reason] = states[report.status];
+        header.append(make("h3", report.account + " · " + report.currency), make("span", label, "badge " + report.status));
+        const totals = make("dl");
+        for (const [name, amount] of [["应收", report.expected], ["实收", report.received], ["差额", report.delta]]) {
+          const cell = make("div");
+          cell.append(make("dt", name), make("dd", format(amount)));
+          totals.append(cell);
+        }
+        card.append(header, totals, make("p", reason, "explain"));
+        report.plans.forEach((groups, i) => {
+          const plan = make("div", undefined, "plan");
+          plan.append(make("strong", "方案 " + (i + 1) + " · 批次 → 银行入账"));
+          for (const group of groups) {
+            const flow = make("div", undefined, "flow");
+            for (const side of [group.batches, group.credits]) {
+              if (side === group.credits) flow.append(make("span", "→"));
+              side.forEach((id, index) => {
+                if (index > 0) flow.append(make("span", "+"));
+                flow.append(make("span", id, "ids"));
+              });
+            }
+            flow.append(make("b", format(group.amount)));
+            plan.append(flow);
+          }
+          card.append(plan);
+        });
+        card.append(make("div", "已搜索 " + report.steps + " 步 · 金额单位为该币种最小单位", "steps"));
+        el("reports").append(card);
+      }
+      function run() {
+        clearReport();
+        dirty = false;
+        try {
+          if (typeof settle !== "function") throw new Error("此页面尚未嵌入 MoonBit 引擎。请打开构建完成的离线页面。");
+          const input = readInput();
+          const output = JSON.parse(settle(JSON.stringify(input)));
+          el("json").textContent = JSON.stringify({input, output}, null, 2);
+          el("raw").hidden = false;
+          if (output.error) throw new Error(output.error);
+          if (!output.reports.length) throw new Error("没有可核对的记录。");
+          output.reports.forEach(showReport);
+        } catch (err) {
+          el("reports").replaceChildren(make("p", "未完成核对 · " + err.message, "message error"));
+        }
+      }
+      function load(index) {
+        current = index;
+        const example = examples[index];
+        el("scenario").textContent = example.title;
+        el("prompt").textContent = example.prompt;
+        document.querySelectorAll(".examples button").forEach((button, i) =>
+          button.setAttribute("aria-pressed", String(i === index)));
+        for (const kind of Object.keys(columns)) {
+          el(kind).tBodies[0].replaceChildren();
+          example[kind].forEach(item => addRow(kind, item));
+        }
+        el("window").value = 3;
+        el("max_parts").value = 3;
+        el("budget").value = example.budget ?? 50000;
+        run();
+      }
+      for (const [kind, keys] of Object.entries(columns)) {
+        const head = el(kind).createTHead().insertRow();
+        keys.forEach((key, i) => head.append(make("th", labels[key], i >= 3 ? "num" : "")));
+        head.append(make("th", ""));
+        el(kind).createTBody();
+      }
+      examples.forEach((example, i) => {
+        const button = make("button", example.name);
+        button.onclick = () => load(i);
+        document.querySelector(".examples").append(button);
+      });
+      el("reset").onclick = () => load(current);
+      el("add-batch").onclick = () => appendRow("batches");
+      el("add-credit").onclick = () => appendRow("credits");
+      el("run").onclick = () => {
+        run();
+        if (el("result").getBoundingClientRect().top > innerHeight - 150) el("result").scrollIntoView();
+      };
+      document.addEventListener("input", changed);
+      document.addEventListener("keydown", event => {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          el("run").click();
+        }
+      });
+      load(0);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+// Generated file, DON'T EDIT IT
+package "bobaoxu2001/moon-settle/bridge"
+
+// Values
+pub fn settle(String) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
