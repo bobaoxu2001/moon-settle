@@ -1,0 +1,31 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+      - run: moon version --all
+      - run: moon fmt --check
+      - run: moon check --deny-warn
+      - run: moon info && git diff --exit-code
+      - run: moon build --target all
+      - run: moon test --target all
+      - name: Run command-line examples across targets
+        run: |
+          for target in wasm wasm-gc js native; do
+            moon run cmd/demo --target "$target" | grep -F '"status":"unique"'
+          done
+      - run: node web/build.mjs
+      - run: moon package --list
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moon-settle-offline
+          path: dist/moon-settle.html
+          if-no-files-found: error
