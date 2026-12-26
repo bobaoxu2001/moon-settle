@@ -166,6 +166,9 @@ fn oracle_case(
   assert_eq(report.plans.length(), expected)
   let observed = []
   for plan in report.plans {
+    assert_true(
+      @moon-settle.verify_plan(batches, credits, policy, plan) is Ok(_),
+    )
     let graph = witness_graph(plan, batches, credits)
     assert_true(solutions.contains(graph), msg="Invalid plan: \{context}")
     assert_false(observed.contains(graph), msg="Duplicate plan: \{context}")

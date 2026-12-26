@@ -13,6 +13,8 @@ pub fn reconcile_json(String) -> String
 
 pub fn validate(Array[Batch], Array[Credit], Policy) -> Result[Unit, String]
 
+pub fn verify_plan(Array[Batch], Array[Credit], Policy, Array[Group]) -> Result[Unit, String]
+
 // Errors
 
 // Types and methods
