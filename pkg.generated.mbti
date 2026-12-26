@@ -1,0 +1,37 @@
+// Generated file, DON'T EDIT IT
+package "bobaoxu2001/moon-settle"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Batch {
+  id : String
+  account : String
+  currency : String
+  day : Int32
+  gross : Int64
+  refund : Int64
+  fee : Int64
+}
+pub fn Batch::net(Self) -> Result[Int64, String]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Credit {
+  id : String
+  account : String
+  currency : String
+  day : Int32
+  amount : Int64
+}
+
+// Type aliases
+
+// Traits
