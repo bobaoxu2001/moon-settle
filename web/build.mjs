@@ -10,8 +10,8 @@ const template = readFileSync('web/index.html', 'utf8');
 const marker = '/*__MOONBIT_BUNDLE__*/';
 assert.equal(template.split(marker).length, 2);
 assert.doesNotMatch(code, /<\/script|\brequire\s*\(/i);
-const bundle = 'const {settle, readRequest} = (() => { const exports = {};\n' + code + '\nreturn exports; })();';
-const settle = runInNewContext(bundle + '\nsettle', {}, {timeout: 5000});
+const bundle = 'const {settle, readRequest, readCsv} = (() => { const exports = {};\n' + code + '\nreturn exports; })();';
+const {settle, readRequest, readCsv} = runInNewContext(bundle + '\n({settle, readRequest, readCsv})', {}, {timeout: 5000});
 const input = {
   batches: [{id:'S1', account:'shop', currency:'USD', day:0, gross:'100', fee:'1', refund:'9'}],
   credits: ['60','30'].map((amount,i) => ({id:'C'+i, account:'shop', currency:'USD', day:1, amount})),
@@ -22,6 +22,20 @@ assert.equal(result.status, 'unique');
 assert.equal(result.plans[0][0].amount, '90');
 assert.deepEqual(result.plans[0][0].credits, ['C0','C1']);
 assert.ok(JSON.parse(settle('{}')).error);
+// Recompute a forged evidence bundle and exercise both file import paths.
+const forged = JSON.stringify({input,output:{reports:[{status:'impossible'}]}});
+assert.deepEqual(JSON.parse(readRequest(forged)), input);
+assert.deepEqual(JSON.parse(settle(readRequest(forged))).reports[0], result);
+assert.ok(JSON.parse(readRequest(forged.replace('"day":0','"day":7,"day":0'))).error);
+const fixture = name => readFileSync('examples/' + name, 'utf8');
+const ledger = JSON.parse(fixture('greedy-trap.json'));
+const rawCsv = readCsv(fixture('batches.csv'), fixture('credits.csv'), 3, 2, 50000);
+assert.deepEqual(JSON.parse(rawCsv), ledger);
+const trap = JSON.parse(settle(rawCsv)).reports[0];
+assert.equal(trap.status, 'unique');
+assert.deepEqual(trap.plans[0].find(g=>g.batches.includes('B01')).credits, ['C02','C03']);
+assert.equal(JSON.parse(settle(JSON.stringify({...ledger,max_parts:1}))).reports[0].status,'impossible');
+assert.match(JSON.parse(readCsv(fixture('credits.csv'), fixture('batches.csv'),3,2,50000)).error,/line 1/);
 mkdirSync('dist', {recursive:true});
 const license = readFileSync('LICENSE', 'utf8');
 const notice = '<!-- MoonBit core, Copyright 2025 International Digital Economy Academy.\n' + license + '\n-->';

@@ -3,127 +3,195 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>MoonSettle · 净额到账核对</title>
   <style>
     :root {
-      color-scheme: light;
-      --ink: #152d37;
-      --muted: #516771;
-      --line: #d7e1e1;
-      --teal: #006f61;
-      --paper: #f3f6f5;
-      --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      color-scheme:light;
+      --ink:#112e3b; --muted:#526c76; --edge:#d8e4e5; --soft:#f4f8f8;
+      --green:#006e60; --light:#d8f6ea; --amber:#955300; --cream:#fff6e1; --red:#a13929;
+      --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
     }
-    * { box-sizing: border-box }
-    body {
-      margin: 0; background: var(--paper); color: var(--ink);
-      font: 15px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
-      font-variant-numeric: tabular-nums;
+    * {box-sizing:border-box}
+    body {margin:0; background:#eff4f4; color:var(--ink); font:14px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; font-variant-numeric:tabular-nums}
+    h1,h2,h3,p,dl,dd,figure {margin:0}
+    h1 {font-size:clamp(18px,2.1vw,24px); font-weight:640}
+    h2 {font-size:18px}
+    h3 {font-size:15px}
+    small,.note,.hint,dt,footer,.steps,label {color:var(--muted); font-size:13px}
+    button,input {font:inherit; color:inherit}
+    button {border:1px solid var(--edge); background:white; border-radius:7px; padding:6px 12px; cursor:pointer}
+    button:hover:not(:disabled) {background:#e8f5f2; border-color:#82bcb1}
+    button:disabled {cursor:default; opacity:.55}
+    button:active:not(:disabled) {transform:translateY(1px)}
+    button:focus-visible,input:focus,summary:focus-visible {outline:3px solid #41a6df; outline-offset:1px}
+    button svg {vertical-align:-3px; margin-right:6px}
+    .wrap {width:min(1400px,95%); margin:auto}
+    header {background:var(--ink); color:white; padding:16px 0}
+    .bar,.heading,.actions,.examples,.brand,.tools {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+    .bar,.heading,.actions {justify-content:space-between}
+    .brand {font-size:19px; font-weight:730; letter-spacing:-.6px}
+    .brand h1 {margin-left:8px; padding-left:18px; border-left:1px solid #54717b; letter-spacing:.01em; line-height:1.2}
+    .local {font-size:13px; color:#c7e9e4; margin-right:8px}
+    .local::before {content:""; display:inline-block; width:7px; height:7px; margin-right:7px; border-radius:50%; background:#71e4bf}
+    .tools button {background:transparent; border-color:#58707b; font-size:13px}
+    .tools button:hover:not(:disabled) {background:#2b4d59; border-color:#8ebfb7}
+    .tools #export {background:var(--light); border-color:var(--light); color:#094b43; font-weight:640}
+    .tools button[aria-expanded="true"] {border-color:#8be1cf; color:#8be1cf}
+    #csv {margin-top:16px}
+    .file-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:14px}
+    .file-grid > div {background:var(--soft); padding:12px; border-radius:8px}
+    .file-grid code {display:block; font:12px/1.6 var(--mono); overflow-wrap:anywhere; color:var(--muted); margin:4px 0 8px}
+    .file-grid input {background:white; font-size:13px; cursor:pointer}
+    .file-grid input::file-selector-button {border:none; padding:4px 8px; border-radius:4px; background:#e2f4ed; color:var(--green); cursor:pointer; margin-right:10px}
+    .file-grid label {font-weight:650; color:var(--ink)}
+    #csv-policy {flex:1 1 270px; overflow-wrap:anywhere}
+    .examples {gap:7px; margin:19px 0 15px}
+    .examples span {color:var(--muted); font-weight:600; margin-right:4px; font-size:13px}
+    .examples button {font-size:13px; font-weight:550; padding:5px 12px; border-radius:20px}
+    .examples button[aria-pressed="true"], .primary {color:white; background:var(--green); border-color:var(--green); font-weight:650}
+    .examples button[aria-pressed="true"]:hover, .primary:hover:not(:disabled) {background:#00594d; border-color:#00594d}
+    .layout {display:grid; grid-template-columns:minmax(665px,1.45fr) minmax(0,1fr); gap:16px; align-items:start}
+    .panel {background:white; padding:20px; border:1px solid var(--edge); border-radius:14px; min-width:0; box-shadow:0 2px 4px #11364005}
+    .hint {margin:5px 0 0}
+    .subtle {background:transparent; padding:3px 6px; color:var(--green); border-color:transparent; font-size:13px; font-weight:600}
+    .editor,.settings {margin-top:18px}
+    .scroll {overflow:auto; padding:3px; margin:4px -3px 0; max-height:340px}
+    table {border-spacing:0; width:100%; table-layout:fixed; font-size:13px}
+    #batches {min-width:610px}
+    #credits {min-width:420px}
+    th,td {text-align:left; padding:3px}
+    th {position:sticky; top:-3px; z-index:1; padding:6px 8px; color:var(--muted); background:var(--soft); font-weight:540}
+    th:first-child {border-radius:6px 0 0 6px}
+    th:last-child {width:32px; border-radius:0 6px 6px 0}
+    th:nth-child(3),th:nth-child(4) {width:58px}
+    #batches th:nth-child(8) {width:88px}
+    td {border-bottom:1px solid #e4ebec}
+    input {width:100%; min-width:0; border:1px solid #cadae0; border-radius:5px; padding:7px 6px; font:14px var(--mono); color:var(--ink); background:white}
+    td input {padding:6px 4px; font-size:13px; background:transparent; border-color:transparent}
+    td input:hover {border-color:#a5c9c1}
+    td input:focus {background:#f0fcfa}
+    .num {text-align:right}
+    .net {color:var(--green); font:600 13px var(--mono); overflow-wrap:anywhere; padding-right:8px}
+    tr.review {background:var(--cream)}
+    tr.review td:first-child {box-shadow:inset 3px 0 #d58820}
+    .remove {border-color:transparent; background:transparent; color:var(--muted); font:18px/1 system-ui; padding:3px}
+    .remove:hover:not(:disabled) {background:#fff2ef; border-color:#f0c6bb; color:var(--red)}
+    .note {margin-top:7px}
+    .settings {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+    label input {margin-top:5px}
+    .actions {border-top:1px solid var(--edge); margin-top:16px; padding-top:15px}
+    .primary {padding:9px 24px; font-size:15px}
+    .jump {margin:8px 0 0; padding:5px 10px; color:var(--green); border-color:#bee0d8; background:#effbf8; font-size:13px}
+    .report {margin-top:15px; border-top:1px solid var(--edge); padding-top:14px; overflow-wrap:anywhere}
+    .report h3 {min-width:0; font:620 15px var(--mono); unicode-bidi:isolate}
+    .badge {background:#ddf6ec; color:#04654f; padding:3px 10px; font-size:13px; font-weight:680; border-radius:16px}
+    .ambiguous,.limit {background:var(--cream); color:var(--amber)}
+    .impossible,.error {color:var(--red); background:#fff0eb}
+    dl {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin:13px 0}
+    dd {font:630 clamp(17px,1.8vw,24px)/1.4 var(--mono); letter-spacing:-.04em}
+    dd.big {font-size:14px}
+    dd.diff {color:var(--red)}
+    .explain,.message {font-size:13px; padding:10px 12px; border-radius:7px; margin:12px 0; overflow-wrap:anywhere}
+    .explain {background:#ebf8f3; color:#155f51}
+    .explain.review,.message:not(.error) {color:#774303; background:var(--cream)}
+    .explain p + p {margin-top:5px}
+    .plan {border:1px solid var(--edge); border-radius:10px; padding:12px; margin:12px 0}
+    figcaption,.legend {display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; color:var(--muted)}
+    figcaption {margin-bottom:8px}
+    figcaption strong {font-size:14px; color:var(--ink)}
+    .map {display:grid; grid-template-columns:minmax(0,1fr) 20% minmax(0,1fr); max-height:340px; overflow-y:auto; margin:2px 0; background:radial-gradient(#dce9e9 .85px, transparent .9px) center/11px 11px}
+    .rail {display:flex; flex-direction:column; justify-content:space-around; min-width:0}
+    .node {border:1px solid #b0d9d1; background:#f1fcf8; border-radius:7px; padding:4px 8px; height:51px; min-width:0; color:#115c53}
+    .node.swap {border-color:#e6bd7a; background:#fff9ed; color:var(--amber)}
+    .identity {display:flex; gap:6px; justify-content:space-between; font-size:12px}
+    .identity span,.node b {overflow:hidden; white-space:nowrap; text-overflow:ellipsis; unicode-bidi:isolate}
+    .identity small {font:12px/1.6 var(--mono); white-space:nowrap}
+    .node b {display:block; font:650 15px/1.35 var(--mono)}
+    .node b.long {font-size:12px}
+    .connector {display:block; width:100%}
+    .steps {font-size:12px}
+    details {border-top:1px solid var(--edge); padding-top:10px; margin-top:12px}
+    details details,.plan details {border:0; padding:0; margin-top:7px}
+    summary {color:var(--green); font-size:13px; cursor:pointer; font-weight:600}
+    .formula {padding:5px 0; font:12px/1.65 var(--mono); overflow-wrap:anywhere}
+    .formula + .formula {border-top:1px dashed var(--edge)}
+    pre {font:12px/1.55 var(--mono); max-height:350px; overflow:auto; background:var(--ink); color:#dcf4f0; padding:14px; border-radius:6px}
+    footer {padding:14px 0 24px}
+    @media (max-width:1120px) {
+      .layout {grid-template-columns:minmax(0,1fr)}
+      .wrap {max-width:898px}
+      .bar {gap:12px}
+      .map {grid-template-columns:minmax(0,1fr) 24% minmax(0,1fr)}
     }
-    h1, h2, h3, p, dl, dd { margin: 0 }
-    h1 { font-size: clamp(25px, 3.5vw, 34px); line-height: 1.3; margin: 24px 0 6px }
-    h2 { font-size: 18px }
-    h3 { font-size: 15px }
-    button, input { font: inherit; color: inherit }
-    button { border: 1px solid var(--line); background: white; border-radius: 7px; cursor: pointer; padding: 7px 14px; font-size: 14px }
-    button:hover { background: #edf6f3; border-color: #8bbdb4 }
-    button:active { transform: translateY(1px) }
-    button:focus-visible, input:focus, summary:focus-visible { outline: 3px solid #349bce; outline-offset: 1px }
-    .wrap { width: min(1240px, 94%); margin: auto }
-    header { background: #102e39; color: white; padding: 22px 0 28px }
-    .bar, .heading, .actions, .flow, .examples { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
-    .bar, .heading, .actions { justify-content: space-between }
-    .brand { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 720; letter-spacing: -.5px }
-    .local { font-size: 13px; color: #a5eee0 }
-    .local::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #72d5c0 }
-    header p { color: #c2d8dc; font-size: 14px }
-    .examples { gap: 6px; margin: 22px 0 14px }
-    .examples button[aria-pressed="true"], .primary { color: white; background: var(--teal); border-color: var(--teal); font-weight: 650 }
-    .examples button[aria-pressed="true"]:hover, .primary:hover { background: #01594f }
-    .examples span { margin-right: 6px; font-size: 14px; font-weight: 650 }
-    .layout { display: grid; grid-template-columns: 1.66fr 1fr; align-items: start; gap: 18px }
-    .panel { min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: white; padding: 22px }
-    .hint, .note, dt, footer, .steps { font-size: 13px; color: var(--muted) }
-    .hint { margin: 6px 0 20px }
-    .note { margin-top: 8px }
-    .editor { margin: 18px 0 }
-    .subtle { color: var(--teal); padding: 4px 8px; border-color: transparent; font-weight: 600; font-size: 13px }
-    .scroll { overflow: auto; padding: 3px; margin: 5px -3px 0 }
-    table { width: 100%; table-layout: fixed; border-spacing: 0; font-size: 13px }
-    #batches { min-width: 586px }
-    #credits { min-width: 430px }
-    th, td { text-align: left; padding: 4px }
-    th { background: var(--paper); color: var(--muted); font-weight: 500; padding: 7px }
-    th:last-child { width: 36px }
-    th:nth-child(3), th:nth-child(4) { width: 68px }
-    td { border-bottom: 1px solid #e8eeee }
-    input { background: #fff; border: 1px solid #d3dede; font: 14px var(--mono); border-radius: 5px; padding: 8px 6px; width: 100%; min-width: 0 }
-    td input { border-color: transparent; padding: 7px 3px }
-    td input:hover { border-color: #91b7b2 }
-    td input:focus { background: #f1fbf9 }
-    .num { text-align: right }
-    .remove { font: 18px/1 system-ui; padding: 4px; color: var(--muted); border-color: transparent }
-    .remove:hover { color: #a12819; background: #fff3ec; border-color: #edcbbe }
-    .settings { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px }
-    label { font-size: 13px; color: var(--muted); line-height: 1.5 }
-    label input { color: var(--ink); margin-top: 5px }
-    .actions { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px }
-    .primary { padding: 10px 24px; font-size: 15px }
-    .report { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; overflow-wrap: anywhere }
-    .report h3 { font-family: var(--mono) }
-    .badge { background: #e7f6ee; color: #00684f; padding: 4px 9px; font-size: 13px; font-weight: 700; border-radius: 6px }
-    .ambiguous, .limit { background: #fff1d6; color: #844a00 }
-    .impossible { background: #fdece6; color: #9b3519 }
-    dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px 0; gap: 8px }
-    dd { font: 620 clamp(15px, 1.8vw, 22px)/1.4 var(--mono); margin-top: 4px }
-    .explain { font-size: 14px; margin: 12px 0 }
-    .plan { padding: 13px; background: var(--paper); border-radius: 8px; margin: 12px 0 }
-    .plan strong { font-size: 13px; color: var(--muted) }
-    .flow { font: 13px/1.6 var(--mono); padding: 9px 0; gap: 7px }
-    .flow + .flow { border-top: 1px dashed #c9d7d7 }
-    .flow:last-child { padding-bottom: 0 }
-    .flow b { color: var(--teal); margin-left: auto }
-    .ids { background: #fff; border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; unicode-bidi: isolate }
-    .message { font-size: 14px; background: #fff6e6; color: #764400; border-radius: 8px; margin-top: 16px; padding: 14px; overflow-wrap: anywhere }
-    .error { color: #952d1d; background: #fff0ec }
-    details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px }
-    summary { color: var(--teal); cursor: pointer; font-size: 13px; font-weight: 600 }
-    pre { font: 13px/1.55 var(--mono); max-height: 350px; overflow: auto; background: #102e39; color: #dcf4f0; padding: 14px; border-radius: 6px }
-    footer { padding: 16px 0 26px }
-    @media (max-width: 1090px) { .layout { grid-template-columns: 1fr } }
-    @media (max-width: 670px) {
-      .wrap { width: 94% }
-      .panel { padding: 14px }
-      .examples { margin-top: 14px }
-      .examples span { width: 100% }
-      .examples button { padding: 7px 10px }
-      .settings { gap: 6px }
-      label { font-size: 12px }
-      .brand { font-size: 16px }
-      .local { font-size: 12px }
-      .scroll { padding-bottom: 7px }
-      .editor .heading::after { content: "左右滑动查看全部列"; width: 100%; font-size: 12px; color: var(--muted) }
+    @media (max-width:690px) {
+      .panel {padding:14px}
+      header {padding:13px 0}
+      .wrap {width:94%}
+      .brand {font-size:17px}
+      .brand h1 {font-size:17px; padding-left:10px; margin-left:0}
+      .tools {gap:6px}
+      .tools button {padding:5px 9px}
+      .local {font-size:12px; width:100%}
+      .file-grid {grid-template-columns:minmax(0,1fr)}
+      .tools button svg {display:none}
+      .examples {margin:14px 0 11px; gap:5px}
+      .examples span {width:100%}
+      .examples button {padding:6px 10px}
+      .settings {gap:6px}
+      label,.actions small {font-size:12px}
+      .editor .heading::after {content:"左右滑动查看全部列"; width:100%; font-size:12px; color:var(--muted)}
+      .actions {gap:8px}
+      .plan {padding:8px}
+      .primary {flex-grow:1}
     }
   </style>
 </head>
 <body>
   <header>
-    <div class="wrap">
-      <div class="bar">
-        <div class="brand">
-          <svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="#8be1cf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 7h5l9 9h10m-24 9h5l5-5m9-9 5 5-5 5"/>
-          </svg>
-          MoonSettle
-        </div>
-        <span class="local">离线运行 · 数据仅在本页处理</span>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg aria-hidden="true" width="29" height="29" viewBox="0 0 32 32" fill="none" stroke="#8be1cf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 7h5l9 9h10m-24 9h5l5-5m9-9 5 5-5 5"/>
+        </svg>
+        MoonSettle <h1>净额到账核对</h1>
       </div>
-      <h1>净额到账核对</h1>
-      <p>当银行流水没有批次号，哪几笔结算能解释这笔到账？按账户与币种分组，比较所有记录能否逐笔配平。</p>
+      <div class="tools">
+        <span class="local">本机离线处理</span>
+        <input hidden type="file" id="file" accept=".json,application/json">
+        <button id="csv-toggle" aria-controls="csv" aria-expanded="false">导入 CSV</button>
+        <button id="import"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.4" fill="none"><path d="M8 11V2m-4 4 4-4 4 4M2 10v4h12v-4"/></svg>导入 JSON</button>
+        <button id="export" disabled><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.4" fill="none"><path d="M8 2v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg>导出证据</button>
+      </div>
     </div>
   </header>
   <main class="wrap">
+    <p hidden id="feedback" class="message" role="status"></p>
+    <section hidden class="panel" id="csv" aria-labelledby="csv-title">
+      <div class="heading">
+        <h2 id="csv-title">导入两张 CSV 表</h2>
+        <button id="csv-close" class="subtle">收起 ×</button>
+      </div>
+      <p class="note">两份模板均为「贪心陷阱」的合成数据。请保留下方固定表头和列顺序，金额使用最小货币单位的整数。含逗号的字段用双引号包围，字段内的双引号写成两个双引号。</p>
+      <div class="file-grid">
+        <div>
+          <div class="heading"><label for="csv-batches">结算批次 CSV</label><button class="subtle" id="template-batches">下载批次模板 ↓</button></div>
+          <code>id,account,currency,day,gross,refund,fee</code>
+          <input id="csv-batches" type="file" accept=".csv,text/csv">
+        </div>
+        <div>
+          <div class="heading"><label for="csv-credits">银行入账 CSV</label><button class="subtle" id="template-credits">下载入账模板 ↓</button></div>
+          <code>id,account,currency,day,amount</code>
+          <input id="csv-credits" type="file" accept=".csv,text/csv">
+        </div>
+      </div>
+      <p class="note">每张表采用 UTF-8 编码，最多 1 MiB 且不超过 524,288 个 UTF-16 编码单元。两表合计 1–256 条记录。只有校验通过才会替换当前输入。</p>
+      <div class="actions">
+        <small id="csv-policy"></small>
+        <button id="csv-load" class="primary">导入并核对 →</button>
+      </div>
+      <p id="csv-error" class="message error" role="alert" hidden></p>
+    </section>
     <nav class="examples" aria-label="示例场景"><span>切换示例</span></nav>
     <div class="layout">
       <section class="panel">
@@ -135,40 +203,41 @@
         <div class="editor">
           <div class="heading"><h3>结算批次</h3><button id="add-batch" class="subtle">＋ 添加批次</button></div>
           <div class="scroll"><table id="batches" aria-label="结算批次"></table></div>
-          <p class="note">净额 = 毛额 − 退款 − 手续费。所有金额均填最小货币单位的整数，人民币以分计。</p>
+          <p class="note">净额 = 毛额 − 退款 − 手续费。金额使用最小货币单位，人民币以分计。</p>
         </div>
         <div class="editor">
           <div class="heading"><h3>银行入账</h3><button id="add-credit" class="subtle">＋ 添加入账</button></div>
           <div class="scroll"><table id="credits" aria-label="银行入账"></table></div>
-          <p class="note">天数从同一基准日 0 开始。到账日不能早于结算日，两者之差须在窗口内。</p>
+          <p class="note">从同一基准日 0 开始计天。入账日须在结算日当天或之后，间隔不得超过到账窗口。</p>
         </div>
         <div class="settings">
           <label>到账窗口（天）<input id="window" inputmode="numeric"></label>
           <label>最多拆合笔数<input id="max_parts" inputmode="numeric"></label>
           <label>搜索步数上限<input id="budget" inputmode="numeric"></label>
         </div>
-        <p class="note">窗口 0–365 天。拆合笔数 1–6，设为 1 时只允许一对一。每组搜索 1–200,000 步。</p>
         <details>
-          <summary>输入规则</summary>
-          <p class="note">两表共 1–256 行，每张表内编号不能重复。账户和编号均需填写，不可带首尾空格，最长 128 个 UTF-16 编码单元。币种用三个大写英文字母，天数为 0–1,000,000 的整数。</p>
-          <p class="note">单个金额字段为 0–9,000,000,000,000,000 的整数，不要填千位分隔符。批次净额与银行入账额必须大于零。</p>
+          <summary>输入规则与文件格式</summary>
+          <p class="note">两表共 1–256 行，同一表编号唯一。账户和编号最长 128 个 UTF-16 编码单元，无首尾空格、控制字符或隐形格式符。币种用三个大写英文字母，天数为 0–1,000,000 的整数。</p>
+          <p class="note">金额字段用 0–9,000,000,000,000,000 的十进制数字字符串，去掉多余的前导零和千位分隔符。净额与入账额均须为正。窗口 0–365 天，拆合笔数 1–6，设为 1 时只允许一对一。每组搜索 1–200,000 步。</p>
+          <p class="note">从核对结果的 JSON 区域下载输入样本。可导入原始输入或本工具导出的证据文件，系统将校验输入并重新计算，忽略旧结果。格式错误会保留现有数据。</p>
         </details>
         <div class="actions">
-          <span class="steps">点击单元格修改 · Ctrl / ⌘ + Enter 运行</span>
+          <small>编辑单元格后按 Ctrl / ⌘ + Enter</small>
           <button id="run" class="primary">运行核对 →</button>
         </div>
       </section>
       <section class="panel" id="result" aria-label="核对结果">
-        <h2>核对结果</h2>
-        <p class="note">每笔记录须恰好使用一次。差额为实收减应收，合计一致也可能无法逐笔配平。</p>
+        <div class="heading"><h2>核对结果</h2><small id="summary"></small></div>
+        <p class="note">按账户和币种分组。每笔记录仅用一次，差额为实收减应收。</p>
         <div id="reports" aria-live="polite"></div>
         <details id="raw" hidden>
           <summary>查看输入与结果 JSON</summary>
+          <button id="save-input" class="subtle">下载输入 JSON</button>
           <pre id="json"></pre>
         </details>
       </section>
     </div>
-    <footer>示例均为虚构数据。切换或还原示例会替换当前编辑内容，刷新后不保留数据。请只使用脱敏记录。</footer>
+    <footer>示例为虚构数据。切换或还原示例会替换当前输入，刷新后不保留数据。证据文件含原始输入，导入或分享前请脱敏。</footer>
   </main>
   <script>
 /*__MOONBIT_BUNDLE__*/
@@ -222,6 +291,13 @@
           prompt: "两笔入账都使用 C01。将第二笔编号修正为 C02，再次核对。",
           batches: [batch("B01", 1, "5500")],
           credits: [credit("C01", 2, "3000"), credit("C01", 3, "2500")]
+        },
+        {
+          name: "贪心陷阱", title: "先配同额，剩下的账还能对上吗？",
+          prompt: "B01 和 C01 都是 10,000 分，但若直接配对，另两笔入账会早于剩余批次的结算日。试试只允许一对一，再放宽到两笔。",
+          batches: [batch("B01", 1, "10000"), batch("B02", 2, "6000"), batch("B03", 2, "4000")],
+          credits: [credit("C01", 3, "10000"), credit("C02", 1, "6000"), credit("C03", 1, "4000")],
+          max_parts: 2
         }
       ];
       const settings = ["window", "max_parts", "budget"];
@@ -237,14 +313,21 @@
         impossible: ["无法配平", "没有满足当前约束的完整方案。请检查差额、到账日期、分组及拆合限制。"],
         limit: ["达到步数上限", "搜索尚未完成，无法确认是否有唯一解。可提高步数上限后再试。"]
       };
-      let current = 0;
-      let dirty = false;
+      const format = value => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      const net = row => String(BigInt(row.gross) - BigInt(row.refund) - BigInt(row.fee));
+      let current = 0, imported = null, dirty = false, evidence = null;
+      let revision = 0;
       function clearReport() {
+        evidence = null;
+        el("export").disabled = true;
+        el("save-input").disabled = true;
         el("reports").replaceChildren();
         el("raw").hidden = true;
-        el("json").textContent = "";
+        el("json").textContent = el("summary").textContent = "";
+        document.querySelectorAll("tr.review").forEach(r => r.classList.remove("review"));
       }
       function changed() {
+        revision++;
         if (dirty) return;
         dirty = true;
         clearReport();
@@ -252,8 +335,9 @@
       }
       function addRow(kind, item) {
         const row = el(kind).tBodies[0].insertRow();
+        const inputs = {};
         for (const key of columns[kind]) {
-          const field = make("input");
+          const field = inputs[key] = make("input");
           field.value = item[key];
           field.autocomplete = "off";
           field.spellcheck = false;
@@ -263,6 +347,17 @@
             field.className = "num";
           }
           row.insertCell().append(field);
+        }
+        if (kind === "batches") {
+          const cell = row.insertCell();
+          cell.className = "num net";
+          function updateNet() {
+            const {gross,refund,fee} = inputs;
+            const valid = [gross,refund,fee].every(f => /^(0|[1-9]\d{0,15})$/.test(f.value));
+            cell.textContent = valid ? format(net({gross:gross.value,refund:refund.value,fee:fee.value})) : "—";
+          }
+          row.addEventListener("input", updateNet);
+          updateNet();
         }
         const remove = make("button", "×", "remove");
         remove.setAttribute("aria-label", "删除此行");
@@ -294,6 +389,18 @@
         }
         return Number(raw);
       }
+      function readPolicy() {
+        // Reject out-of-range numbers before a JS-to-Int32 conversion could wrap.
+        const policy = {};
+        const limits = {window:[0,365], max_parts:[1,6], budget:[1,200000]};
+        for (const key of settings) {
+          const value = numberValue(el(key).value.trim(), labels[key]);
+          const [lo,hi] = limits[key];
+          if (value < lo || value > hi) throw new Error(labels[key] + "应为 " + lo + "–" + hi + " 的整数。");
+          policy[key] = value;
+        }
+        return policy;
+      }
       function readInput() {
         const data = {};
         for (const [kind, keys] of Object.entries(columns)) {
@@ -309,77 +416,306 @@
             return item;
           });
         }
-        for (const key of settings) data[key] = numberValue(el(key).value.trim(), labels[key]);
-        return data;
+        return {...data,...readPolicy()};
       }
-      const format = value => value.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-      function showReport(report) {
+      function svgElement(tag, attributes) {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+        return node;
+      }
+      // Pin IDs to the same vertical order across witnesses. Each curve
+      // represents one actual batch-credit edge, including splits and merges.
+      function planView(groups, index, source, review) {
+        const figure = make("figure", undefined, "plan");
+        const caption = make("figcaption");
+        caption.append(make("strong", "方案 " + (index + 1)), make("span", groups.length + " 组对应关系"));
+        const legend = make("div", undefined, "legend");
+        legend.append(make("span","批次净额"),make("span","银行入账"));
+        const map = make("div", undefined, "map");
+        const positions = {batches:new Map(), credits:new Map()};
+        const height = Math.max(source.batches.size, source.credits.size) * 60;
+        const svg = svgElement("svg", {class:"connector", "aria-hidden":"true", height,
+          viewBox:"0 0 100 " + height, preserveAspectRatio:"none"});
+        for (const kind of ["batches","credits"]) {
+          const rail = make("div", undefined, "rail");
+          const entries = source[kind];
+          let n = 0;
+          for (const [id, row] of entries) {
+            positions[kind].set(id, (n++ + 0.5) * height / entries.size);
+            const box = make("div", undefined, "node" + (review[kind].has(id) ? " swap" : ""));
+            const ids = make("div", undefined, "identity");
+            ids.append(make("span",id), make("small","D" + row.day));
+            const qty = format(kind === "batches" ? net(row) : row.amount);
+            box.append(ids,make("b", qty, qty.length > 13 ? "long" : ""));
+            box.title = id + " · 第 " + row.day + " 天 · " + qty;
+            rail.append(box);
+          }
+          map.append(rail);
+          if (kind === "batches") map.append(svg);
+        }
+        const details = make("details");
+        details.append(make("summary","查看逐笔算式"));
+        for (const group of groups) {
+          for (const id of group.batches) {
+            const y1 = positions.batches.get(id);
+            for (const cid of group.credits) {
+              const y2 = positions.credits.get(cid);
+              const changed = review.batches.has(id) || review.credits.has(cid);
+              const color = changed ? "#bc7114" : "#15927c";
+              const d = "M0 " + y1 + " C45 " + y1 + " 55 " + y2 + " 99 " + y2;
+              for (const [stroke, width] of [["white",6],[color,2.4]]) {
+                svg.append(svgElement("path", {d, stroke, fill:"none", "stroke-width":width,
+                  "vector-effect":"non-scaling-stroke"}));
+              }
+              svg.append(svgElement("path", {d:"M89 " + (y2 - 4) + "L100 " + y2 + "L89 " + (y2 + 4) + "Z",fill:color}));
+            }
+          }
+          const formula = make("div", undefined, "formula");
+          for (const id of group.batches) {
+            const row = source.batches.get(id);
+            formula.append(make("p",id + "  " + format(row.gross) + " − " + format(row.refund)
+              + " − " + format(row.fee) + " = " + format(net(row))));
+          }
+          const credits = group.credits.map(id => id + " (" + format(source.credits.get(id).amount) + ")");
+          formula.append(make("b",group.batches.join(" + ") + " → " + credits.join(" + ") + " = " + format(group.amount)));
+          details.append(formula);
+        }
+        figure.append(caption,legend,map,details);
+        return figure;
+      }
+      // Show the cumulative inequality behind a time-window failure.
+      // The highlighted pair identifies a cutoff, not a forced match.
+      function timeEvidence(block, diagnosis, source, windowDays) {
+        const minDays = diagnosis.min_window;
+        const early = minDays == null;
+        const day = early ? source.credits.get(diagnosis.credits[0]).day
+          : source.batches.get(diagnosis.batches[0]).day;
+        const end = early ? day : day + windowDays;
+        let due = 0n, paid = 0n;
+        for (const row of source.batches.values()) if (row.day <= day) due += BigInt(net(row));
+        for (const row of source.credits.values()) if (row.day <= end) paid += BigInt(row.amount);
+        const proof = "截至第 " + day + " 天已结算 " + format(due) + "，第 " + end
+          + " 天结束时累计入账 " + format(paid) + "。";
+        block.append(make("p",proof + (early
+          ? "入账已超出可用净额 " + format(paid - due) + "，放宽窗口也无法解释提前入账。请核对日期。"
+          : "此时仍有 " + format(due - paid) + " 未能按期入账。")));
+        if (!early) {
+          block.append(make("p", "按累计金额计算，窗口至少需要 " + minDays + " 天。"
+            + (minDays > 365 ? "已超过支持的 365 天，请核对日期。" : "放宽后仍需核对拆合金额。")));
+          if (minDays <= 365) {
+            const test = make("button","将全部分组窗口改为 " + minDays + " 天并试算","jump");
+            test.onclick = () => { el("window").value = minDays; run(); };
+            block.append(test);
+          }
+        }
+      }
+      function diagnose(report, diagnosis, source, windowDays) {
+        const copy = {
+          delta: "实收" + (BigInt(report.delta) < 0n ? "短少 " : "多出 ")
+            + format(report.delta.replace(/^-/,"")) + "。请核对漏入账、重复入账及退款和手续费。",
+          window: "累计金额不符合到账时间约束。标记的两笔记录用于定位时间分界。",
+          amount: "标记的记录没有符合约束的金额组合。请核对净额、拆合笔数与到账日期。",
+          conflict: "这些记录的金额、日期或数量互相冲突，无法同时配平。请按编号核对缺失或重复的流水。",
+          ambiguous: "至少有两种完整方案。琥珀色标出这两份方案的差异。其他记录也可能有别的配法，请凭原始凭证确认。",
+          budget: "步数用尽，无法得出结论。可适当提高上限或收窄有凭证依据的日期范围。",
+          unique: "在当前约束下，只有一种方案能用完这组的每一笔流水。"
+        };
+        const block = make("div", undefined, report.status === "unique" ? "explain" : "explain review");
+        block.append(make("p", copy[diagnosis.code] || states[report.status][1]));
+        if (diagnosis.code === "window") timeEvidence(block, diagnosis, source, windowDays);
+        if (report.status === "impossible") {
+          for (const [kind, label] of [["batches","检查批次"],["credits","检查入账"]]) {
+            if (diagnosis[kind]?.length) block.append(make("p",label + "　" + diagnosis[kind].join("、")));
+          }
+        }
+        return block;
+      }
+      function showReport(report, input) {
         const card = make("article", undefined, "report");
         const header = make("div", undefined, "heading");
-        const [label, reason] = states[report.status];
-        header.append(make("h3", report.account + " · " + report.currency), make("span", label, "badge " + report.status));
+        const diagnosis = report.diagnosis || {};
+        const source = {}, review = {};
+        for (const kind of ["batches","credits"]) {
+          review[kind] = new Set(diagnosis[kind]);
+          source[kind] = new Map();
+          input[kind].forEach((record,i) => {
+            if (record.account !== report.account || record.currency !== report.currency) return;
+            source[kind].set(record.id,record);
+            if (review[kind].has(record.id)) el(kind).tBodies[0].rows[i].classList.add("review");
+          });
+        }
+        header.append(make("h3", report.account + " · " + report.currency),
+          make("span", states[report.status][0], "badge " + report.status));
         const totals = make("dl");
         for (const [name, amount] of [["应收", report.expected], ["实收", report.received], ["差额", report.delta]]) {
           const cell = make("div");
-          cell.append(make("dt", name), make("dd", format(amount)));
+          const value = make("dd",format(amount));
+          if (value.textContent.length > 8) value.classList.add("big");
+          if (name === "差额" && amount !== "0") value.classList.add("diff");
+          cell.append(make("dt", name), value);
           totals.append(cell);
         }
-        card.append(header, totals, make("p", reason, "explain"));
-        report.plans.forEach((groups, i) => {
-          const plan = make("div", undefined, "plan");
-          plan.append(make("strong", "方案 " + (i + 1) + " · 批次 → 银行入账"));
-          for (const group of groups) {
-            const flow = make("div", undefined, "flow");
-            for (const side of [group.batches, group.credits]) {
-              if (side === group.credits) flow.append(make("span", "→"));
-              side.forEach((id, index) => {
-                if (index > 0) flow.append(make("span", "+"));
-                flow.append(make("span", id, "ids"));
-              });
-            }
-            flow.append(make("b", format(group.amount)));
-            plan.append(flow);
-          }
-          card.append(plan);
-        });
-        card.append(make("div", "已搜索 " + report.steps + " 步 · 金额单位为该币种最小单位", "steps"));
+        card.append(header, totals, diagnose(report,diagnosis,source,input.window));
+        report.plans.forEach((groups, i) => card.append(planView(groups,i,source,review)));
+        card.append(make("div", "已搜索 " + format(report.steps) + " 步 · D 表示天数 · 金额为最小货币单位", "steps"));
         el("reports").append(card);
       }
       function run() {
+        revision++;
+        describePolicy();
+        feedback("");
         clearReport();
         dirty = false;
         try {
-          if (typeof settle !== "function") throw new Error("此页面尚未嵌入 MoonBit 引擎。请打开构建完成的离线页面。");
+          if (typeof settle !== "function") throw new Error("请打开已构建的离线页面。");
           const input = readInput();
           const output = JSON.parse(settle(JSON.stringify(input)));
           el("json").textContent = JSON.stringify({input, output}, null, 2);
           el("raw").hidden = false;
           if (output.error) throw new Error(output.error);
           if (!output.reports.length) throw new Error("没有可核对的记录。");
-          output.reports.forEach(showReport);
+          const pending = output.reports.filter(r => r.status !== "unique").length;
+          el("summary").textContent = output.reports.length + " 个分组 · " + pending + " 组待复核";
+          output.reports.forEach(report => showReport(report,input));
+          evidence = {input,output};
+          el("export").disabled = el("save-input").disabled = false;
         } catch (err) {
-          el("reports").replaceChildren(make("p", "未完成核对 · " + err.message, "message error"));
+          const message = err.message.replace("credit: duplicate id:", "银行入账编号重复 ·")
+            .replace("batch: duplicate id:", "结算批次编号重复 ·");
+          el("reports").replaceChildren(make("p", "未完成核对 · " + message, "message error"));
         }
+      }
+      function feedback(message, problem = false) {
+        el("feedback").textContent = message;
+        el("feedback").classList.toggle("error",problem);
+        el("feedback").hidden = !message;
       }
       function load(index) {
         current = index;
-        const example = examples[index];
-        el("scenario").textContent = example.title;
-        el("prompt").textContent = example.prompt;
+        const example = index === -1 ? imported : examples[index];
+        el("scenario").textContent = example.title ?? "已导入本地记录";
+        el("prompt").textContent = example.prompt ?? "已重新计算。修改单元格后可再次运行，原文件不会被更改。";
+        el("reset").textContent = index === -1 ? "还原导入" : "还原示例";
         document.querySelectorAll(".examples button").forEach((button, i) =>
           button.setAttribute("aria-pressed", String(i === index)));
         for (const kind of Object.keys(columns)) {
           el(kind).tBodies[0].replaceChildren();
           example[kind].forEach(item => addRow(kind, item));
         }
-        el("window").value = 3;
-        el("max_parts").value = 3;
+        el("window").value = example.window ?? 3;
+        el("max_parts").value = example.max_parts ?? 3;
         el("budget").value = example.budget ?? 50000;
         run();
       }
+      function save(documentData, filename) {
+        download(new Blob([JSON.stringify(documentData)], {type:"application/json"}), filename);
+      }
+      function download(blob, filename) {
+        const link = make("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+      }
+      el("save-input").onclick = () => { if (evidence) save(evidence.input,"moon-settle-input.json"); };
+      el("export").onclick = () => { if (evidence) save(evidence,"moon-settle-evidence.json"); };
+      function describePolicy() {
+        if (el("csv").hidden) return;
+        try {
+          const p = readPolicy();
+          el("csv-policy").textContent = "沿用下方设置 · 窗口 " + p.window + " 天 · 最多拆合 "
+            + p.max_parts + " 笔 · 上限 " + format(p.budget) + " 步";
+        } catch (err) {
+          el("csv-policy").textContent = "请先修改下方设置。" + err.message;
+        }
+      }
+      function toggleCsv(show) {
+        el("csv").hidden = !show;
+        el("csv-toggle").setAttribute("aria-expanded", String(show));
+        el("csv-error").hidden = true;
+        describePolicy();
+      }
+      el("csv-toggle").onclick = () => toggleCsv(el("csv").hidden);
+      el("csv-close").onclick = () => { toggleCsv(false); el("csv-toggle").focus(); };
+      for (const [kind, keys] of Object.entries(columns)) {
+        el("template-" + kind).onclick = () => {
+          // Only the fixed synthetic example is ever exported to spreadsheet software.
+          const example = examples.find(item => item.name === "贪心陷阱");
+          const lines = [keys.join(","), ...example[kind].map(row => keys.map(key => row[key]).join(","))];
+          const csv = new Blob([lines.join("\r\n") + "\r\n"], {type:"text/csv;charset=utf-8"});
+          download(csv, "moon-settle-" + kind + ".csv");
+        };
+      }
+      async function csvText(kind, label) {
+        const file = el("csv-" + kind).files[0];
+        if (!file) throw new Error("请选择" + label + " CSV。");
+        if (file.size > 1048576) throw new Error(label + "文件超过 1 MiB。");
+        const bytes = await file.arrayBuffer();
+        let text;
+        try {
+          text = new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+        } catch {
+          throw new Error(label + "文件不是有效的 UTF-8 文本。");
+        }
+        if (text.length > 524288) throw new Error(label + "文件超过 524,288 个 UTF-16 编码单元。");
+        return text;
+      }
+      function importing(active) {
+        for (const id of ["csv-load","csv-toggle","csv-close","csv-batches","csv-credits","import"]) {
+          el(id).disabled = active;
+        }
+      }
+      function applyImport(input, before) {
+        if (input.error) throw new Error(input.error);
+        if (before !== revision) throw new Error("读取期间表格或设置已改变，请重新导入。");
+        imported = input;
+        load(-1);
+        toggleCsv(false);
+        el("csv-batches").value = el("csv-credits").value = "";
+        feedback("已校验并重新核对 " + (input.batches.length + input.credits.length) + " 条记录。仅使用文件中的原始输入。");
+      }
+      el("csv-load").onclick = async () => {
+        const before = revision;
+        el("csv-error").hidden = true;
+        importing(true);
+        try {
+          const p = readPolicy();
+          const [a,b] = await Promise.all([csvText("batches","结算批次"),csvText("credits","银行入账")]);
+          const input = JSON.parse(readCsv(a,b,p.window,p.max_parts,p.budget));
+          applyImport(input,before);
+        } catch (err) {
+          el("csv-error").textContent = "导入失败，原表已保留。" + err.message;
+          el("csv-error").hidden = false;
+        } finally {
+          importing(false);
+        }
+      };
+      el("import").onclick = () => el("file").click();
+      el("file").onchange = async event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        event.target.value = "";
+        const before = revision;
+        importing(true);
+        try {
+          if (file.size > 2 * 1024 * 1024) throw new Error("文件超过 2 MiB。");
+          const bytes = await file.arrayBuffer();
+          const text = new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+          // MoonBit checks the original text before JS can round numbers or drop duplicate keys.
+          const input = JSON.parse(readRequest(text));
+          applyImport(input,before);
+        } catch (err) {
+          feedback("无法导入，原表已保留。请检查 UTF-8 编码和字段格式。 " + err.message,true);
+        } finally {
+          importing(false);
+        }
+      };
       for (const [kind, keys] of Object.entries(columns)) {
         const head = el(kind).createTHead().insertRow();
         keys.forEach((key, i) => head.append(make("th", labels[key], i >= 3 ? "num" : "")));
+        if (kind === "batches") head.append(make("th","净额","num"));
         head.append(make("th", ""));
         el(kind).createTBody();
       }
@@ -395,7 +731,12 @@
         run();
         if (el("result").getBoundingClientRect().top > innerHeight - 150) el("result").scrollIntoView();
       };
-      document.addEventListener("input", changed);
+      document.addEventListener("input", event => {
+        if (event.target.type === "file") { el("csv-error").hidden = true; return; }
+        feedback("");
+        if (settings.includes(event.target.id)) describePolicy();
+        changed();
+      });
       document.addEventListener("keydown", event => {
         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
           event.preventDefault();
