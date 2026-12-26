@@ -1,6 +1,6 @@
 ///|
 /// One processor settlement. All monetary fields are integer minor units.
-#derive(Debug, Eq, ToJson)
+#derive(Debug, Eq, ToJson, @json.FromJson)
 pub(all) struct Batch {
   id : String
   account : String
@@ -13,7 +13,7 @@ pub(all) struct Batch {
 
 ///|
 /// A posted, positive bank credit. IDs live in a separate namespace.
-#derive(Debug, Eq, ToJson)
+#derive(Debug, Eq, ToJson, @json.FromJson)
 pub(all) struct Credit {
   id : String
   account : String

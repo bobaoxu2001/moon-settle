@@ -9,12 +9,14 @@ import {
 // Values
 pub fn reconcile(Array[Batch], Array[Credit], Policy) -> Result[Array[Report], String]
 
+pub fn reconcile_json(String) -> String
+
 pub fn validate(Array[Batch], Array[Credit], Policy) -> Result[Unit, String]
 
 // Errors
 
 // Types and methods
-#derive(Eq, @debug.Debug, @json.ToJson)
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Batch {
   id : String
   account : String
@@ -26,7 +28,7 @@ pub(all) struct Batch {
 }
 pub fn Batch::net(Self) -> Result[Int64, String]
 
-#derive(Eq, @debug.Debug, @json.ToJson)
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Credit {
   id : String
   account : String
@@ -60,6 +62,7 @@ pub(all) struct Report {
   status : Status
   plans : Array[Array[Group]]
 }
+pub impl @json.ToJson for Report
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Status {
