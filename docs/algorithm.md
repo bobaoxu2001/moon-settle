@@ -86,3 +86,11 @@ In input order, let a mask S denote credits used by the first |S| batches. Start
 Set R[full] to one and sum successor counts in reverse mask order. For the transition from S to S ∪ {j}, add F[S] × R[S ∪ {j}] to the cell (|S|, j). Each full plan containing that pair has exactly one prefix mask at that position. Unreachable prefixes contribute zero. Every row and column therefore sums to the total. Each nonzero cell equal to the positive total is forced. When the total is zero there are no forced pairs.
 
 The two passes take O(n 2ⁿ) time and O(2ⁿ + n²) space after eligibility checks. No count or intermediate product exceeds 16! = 20,922,789,888,000. Counts are exact Int64 values, represented as decimal strings on the wire. Counts describe possibilities under the supplied restrictions and carry no probability model. The typed call covers the whole request. The offline display calls it separately for each eligible account and currency.
+
+## 7. Which binary question should come next?
+
+For one unresolved pair, let N be the number of complete assignments and k the number containing that pair. A reliable confirmation leaves k assignments. An exclusion leaves N − k. These two sets are disjoint and cover the current assignments. The answers need no further search once the pair-count matrix is available.
+
+`review_pairs` returns the [counts](../pair_counts.mbt) and [ranks](../review.mbt) exactly the pairs with 0 < k < N. The first question minimizes max(k, N − k) because every eligible single-pair question appears in the list. A tie is resolved by batch ID, then credit ID, each in MoonBit's default string order (UTF-16 length first, then code units). Ranking adds O(n² log n) time and O(n²) space after counting. Zero plans and one plan each yield an empty list. Inspect the total before deciding what to do.
+
+This criterion assumes a single yes/no answer is accessible and equally costly for each pair. It gives no probability and can take more questions over a full sequence. The [independent experiment](https://github.com/bobaoxu2001/moon-settle/blob/v0.6.0/bench/reference/REVIEW.md) follows every branch for both ID order and ranked order on fixed synthetic cases, including an example where ID order wins. Evidence must come from outside the solver. When no original receipt is available, leave the question unanswered.

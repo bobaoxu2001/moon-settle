@@ -17,6 +17,10 @@ pub fn reconcile(Array[Batch], Array[Credit], Policy, links? : Array[Link], focu
 
 pub fn reconcile_json(String, focus? : String) -> String
 
+pub fn review_pairs(Array[Batch], Array[Credit], Policy, links? : Array[Link]) -> Result[ReviewOptions, String]
+
+pub fn review_pairs_json(String) -> String
+
 pub fn validate(Array[Batch], Array[Credit], Policy) -> Result[Unit, String]
 
 pub fn verify_plan(Array[Batch], Array[Credit], Policy, Array[Group], links? : Array[Link]) -> Result[Unit, String]
@@ -97,6 +101,20 @@ pub(all) struct Report {
   plans : Array[Array[Group]]
 }
 pub impl @json.ToJson for Report
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ReviewChoice {
+  batch : String
+  credit : String
+  confirmed : Int64
+  excluded : Int64
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ReviewOptions {
+  counts : PairCounts
+  choices : Array[ReviewChoice]
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Status {

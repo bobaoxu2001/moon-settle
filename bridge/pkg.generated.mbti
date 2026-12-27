@@ -10,6 +10,8 @@ pub fn read_csv(String, String, Int32, Int32, Int32) -> String
 
 pub fn read_request(String) -> String
 
+pub fn review_pairs(String) -> String
+
 pub fn settle(String) -> String
 
 // Errors
