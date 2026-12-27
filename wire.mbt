@@ -165,28 +165,6 @@ fn Request::policy(self : Request) -> Policy {
 }
 
 ///|
-// Classify failures by the stage that rejected them. Never parse a row ID
-// or the human-readable message to decide which machine code to return.
-// Recheck only on failure, preserving the fast path and the typed API.
-fn Request::failure_code(
-  self : Request,
-  links : Array[Link],
-  fallback : String,
-) -> String {
-  let policy = self.policy()
-  if policy.validate() is Err(_) {
-    return "invalid_policy"
-  }
-  if validate(self.batches, self.credits, policy) is Err(_) {
-    return "invalid_rows"
-  }
-  if check_links(self.batches, self.credits, links) is Err(_) {
-    return "invalid_links"
-  }
-  fallback
-}
-
-///|
 /// Import either a raw request or a saved {input,output} bundle. Never
 /// trust saved results. Validate the original input before returning it
 /// in canonical form, with money encoded as decimal strings.
@@ -194,20 +172,9 @@ pub fn read_request(raw : String) -> String {
   match decode_request(raw, true) {
     Err((msg, code)) => reject(msg, code)
     Ok((q, links)) =>
-      match validate(q.batches, q.credits, q.policy()) {
-        Err(msg) =>
-          reject(
-            msg,
-            if q.policy().validate() is Err(_) {
-              "invalid_policy"
-            } else {
-              "invalid_rows"
-            },
-          )
+      match validate_input(q.batches, q.credits, q.policy(), links) {
+        Err((msg, code)) => reject(msg, code)
         Ok(_) => {
-          if check_links(q.batches, q.credits, links) is Err(msg) {
-            return reject(msg, "invalid_links")
-          }
           let doc = @json.to_json(q)
           if !links.is_empty() && doc is Object(obj) {
             obj["links"] = @json.to_json(links)
@@ -225,8 +192,8 @@ pub fn reconcile_json(raw : String, focus~ : String = "") -> String {
   match decode_request(raw, false) {
     Err((msg, code)) => reject(msg, code)
     Ok((q, links)) =>
-      match reconcile(q.batches, q.credits, q.policy(), links~, focus~) {
-        Err(msg) => reject(msg, q.failure_code(links, "invalid_focus"))
+      match reconcile_checked(q.batches, q.credits, q.policy(), links, focus) {
+        Err((msg, code)) => reject(msg, code)
         Ok(reports) => {
           let obj : Json = { "reports": @json.to_json(reports) }
           obj.stringify()

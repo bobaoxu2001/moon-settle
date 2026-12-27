@@ -79,6 +79,35 @@ pub fn validate(
   if policy.validate() is Err(msg) {
     return Err(msg)
   }
+  validate_rows(batches, credits)
+}
+
+///|
+/// One ordered boundary shared by typed calls, JSON imports and plan checks.
+/// Return the stage with its diagnostic so adapters never rerun validation.
+fn validate_input(
+  batches : Array[Batch],
+  credits : Array[Credit],
+  policy : Policy,
+  links : Array[Link],
+) -> Result[Unit, (String, String)] {
+  if policy.validate() is Err(msg) {
+    return Err((msg, "invalid_policy"))
+  }
+  if validate_rows(batches, credits) is Err(msg) {
+    return Err((msg, "invalid_rows"))
+  }
+  if check_links(batches, credits, links) is Err(msg) {
+    return Err((msg, "invalid_links"))
+  }
+  Ok(())
+}
+
+///|
+fn validate_rows(
+  batches : Array[Batch],
+  credits : Array[Credit],
+) -> Result[Unit, String] {
   if batches.length() > 256 ||
     batches.length() + credits.length() > 256 ||
     (batches.is_empty() && credits.is_empty()) {

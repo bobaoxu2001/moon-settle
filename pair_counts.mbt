@@ -20,16 +20,30 @@ pub fn pair_counts(
   policy : Policy,
   links~ : Array[Link] = [],
 ) -> Result[PairCounts, String] {
-  if validate(batches, credits, policy) is Err(reason) {
-    return Err(reason)
+  match pair_counts_checked(batches, credits, policy, links) {
+    Ok(value) => Ok(value)
+    Err((msg, _)) => Err(msg)
   }
-  if check_links(batches, credits, links) is Err(reason) {
-    return Err(reason)
+}
+
+///|
+fn pair_counts_checked(
+  batches : Array[Batch],
+  credits : Array[Credit],
+  policy : Policy,
+  links : Array[Link],
+) -> Result[PairCounts, (String, String)] {
+  if validate_input(batches, credits, policy, links) is Err(failure) {
+    return Err(failure)
   }
   let n = batches.length()
   let m = credits.length()
   if policy.max_parts != 1 || n > 16 || m > 16 {
-    return Err("pair_counts requires max_parts=1 and at most 16 rows per side")
+    return Err(
+      (
+        "pair_counts requires max_parts=1 and at most 16 rows per side", "count_scope",
+      ),
+    )
   }
   let by_pair = Array::makei(n, _ => Array::make(m, 0L))
   if n != m {
@@ -104,8 +118,8 @@ pub fn pair_counts_json(raw : String) -> String {
   match decode_request(raw, false) {
     Err((msg, code)) => reject(msg, code)
     Ok((q, links)) =>
-      match pair_counts(q.batches, q.credits, q.policy(), links~) {
-        Err(msg) => reject(msg, q.failure_code(links, "count_scope"))
+      match pair_counts_checked(q.batches, q.credits, q.policy(), links) {
+        Err((msg, code)) => reject(msg, code)
         Ok(counts) => @json.to_json(counts).stringify()
       }
   }

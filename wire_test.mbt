@@ -151,3 +151,19 @@ test "input error codes identify the failure stage without interpreting row IDs"
     ).contains("\"code\":\"count_scope\""),
   )
 }
+
+///|
+test "policy errors precede row errors and operation-specific restrictions" {
+  let invalid =
+    #|{"batches":[],"credits":[],"window":0,"max_parts":2,"budget":0}
+  for
+    (input, expected) in [
+      (invalid, "invalid_policy"),
+      (invalid.replace(old="\"budget\":0", new="\"budget\":1"), "invalid_rows"),
+    ] {
+    let error = @moon-settle.read_request(input)
+    assert_true(error.contains(expected))
+    assert_eq(@moon-settle.reconcile_json(input, focus="unknown"), error)
+    assert_eq(@moon-settle.pair_counts_json(input), error)
+  }
+}

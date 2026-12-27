@@ -277,14 +277,25 @@ pub fn reconcile(
   links~ : Array[Link] = [],
   focus~ : String = "",
 ) -> Result[Array[Report], String] {
-  if validate(batches, credits, policy) is Err(reason) {
-    return Err(reason)
+  match reconcile_checked(batches, credits, policy, links, focus) {
+    Ok(value) => Ok(value)
+    Err((msg, _)) => Err(msg)
   }
-  if check_links(batches, credits, links) is Err(msg) {
-    return Err(msg)
+}
+
+///|
+fn reconcile_checked(
+  batches : Array[Batch],
+  credits : Array[Credit],
+  policy : Policy,
+  links : Array[Link],
+  focus : String,
+) -> Result[Array[Report], (String, String)] {
+  if validate_input(batches, credits, policy, links) is Err(failure) {
+    return Err(failure)
   }
   if !focus.is_empty() && !batches.any(b => b.id == focus) {
-    return Err("focus: unknown batch ID")
+    return Err(("focus: unknown batch ID", "invalid_focus"))
   }
   let buckets : Map[(String, String), Bucket] = Map([])
   fn bucket(key : (String, String)) -> Bucket {
@@ -296,7 +307,9 @@ pub fn reconcile(
     b
   }
   for b in batches {
-    guard b.net() is Ok(amount) else { return Err("invalid net") }
+    guard b.net() is Ok(amount) else {
+      return Err(("invalid net", "invalid_rows"))
+    }
     bucket((b.account, b.currency)).left.push({ id: b.id, day: b.day, amount, })
   }
   for c in credits {

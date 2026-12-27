@@ -14,10 +14,7 @@ pub fn verify_plan(
   plan : Array[Group],
   links~ : Array[Link] = [],
 ) -> Result[Unit, String] {
-  if validate(batches, credits, policy) is Err(reason) {
-    return Err(reason)
-  }
-  if check_links(batches, credits, links) is Err(reason) {
+  if validate_input(batches, credits, policy, links) is Err((reason, _)) {
     return Err(reason)
   }
   // Separate namespaces allow a bank and processor to reuse the same ID.
