@@ -27,7 +27,10 @@ header{background:#123237;color:white}
 .bar button{border-color:#547477;padding:5px 11px}
 .bar button:hover{background:#225056}
 .bar a:hover{text-decoration:underline}
-.intro{margin:32px 0 22px}
+.modes{display:flex;gap:3px;width:fit-content;margin-top:22px;border-radius:11px;background:#e3ebe5;padding:4px}
+.modes button{border:0;color:#47635e;line-height:1.4}
+.modes [aria-pressed=true]{background:white;color:#075846;box-shadow:0 1px 4px #153a2c20}
+.intro{margin:20px 0 22px}
 h1{font-size:clamp(25px,3.3vw,38px);line-height:1.28;margin-bottom:8px;letter-spacing:-.04em}
 .intro p,.legend,footer,small,.feed p{color:var(--muted)}
 .layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(310px,1fr);gap:20px}
@@ -73,6 +76,33 @@ progress{height:7px;accent-color:var(--green);width:60%;margin-left:auto}
 #facts li:before{content:'✓'}
 #next{min-height:46px;scroll-margin-bottom:16px;flex:1 1 160px}
 #back{min-height:46px}
+#exercise .panel{min-width:0}
+.plan-table{border-collapse:collapse;width:100%;margin:12px 0;font:14px var(--mono);text-align:center}
+.plan-table caption{text-align:left;padding:9px 12px;background:#f1f6f2;border-radius:8px;font:600 14px system-ui;color:#24574a}
+.plan-table th{font-size:13px;color:var(--muted)}
+.plan-table td,.plan-table th{padding:12px 3px;border-bottom:1px solid var(--edge)}
+.plan-table td[data-answer]{font-weight:700;background:#fff0d2;color:#814903}
+.plan-table td[data-answer=yes]{color:#075846;background:var(--mint)}
+.plan-table td:last-child{font:600 13px system-ui}
+#exercise small{display:block;font-size:13px;line-height:1.55}
+#remaining{font-weight:650;color:var(--green)}
+#checks{list-style:none;padding:0;margin:15px 0 0;font-size:14px;color:#345558}
+#checks li{display:flex;justify-content:space-between;gap:6px;padding-top:6px}
+#checks b{color:var(--green)}
+#pair-select{font:600 16px var(--mono);padding:10px;background:white;color:var(--ink);border:1px solid #91afa5;border-radius:8px;max-width:100%}
+#rank{background:#e6f4ec;color:#125a49;font-size:14px;padding:12px;border-radius:10px}
+#rank button{display:block;margin-top:8px;border-color:#98c1b3;background:white;padding:6px 10px}
+#outcomes{display:flex;gap:9px}
+#outcomes button{flex:1;min-height:68px;padding:9px 5px;background:#fff7e9;color:#814903;border-color:#e8c690}
+#outcomes #yes{background:var(--green);border-color:var(--green);color:white}
+#outcomes button:hover{box-shadow:0 0 0 2px #07745c66}
+#outcomes strong{display:block;font-size:18px}
+#remaining,#outcomes strong{font-variant-numeric:tabular-nums}
+.branch{display:flex;gap:4px;height:8px;margin:8px 0}
+.branch span{background:var(--green);border-radius:4px}
+.branch span+span{background:#c48424}
+#review-tools{display:flex;gap:10px;flex-wrap:wrap}
+#review-tools button:disabled{opacity:.48;cursor:default}
 .feed{margin:18px 0 15px;padding:19px 24px;gap:14px}
 .feed h2{font-size:17px}
 .feed p{font-size:13px;margin-top:4px;max-width:640px}
@@ -99,6 +129,8 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
   .legend{margin-top:10px}
 }
 @media(max-width:420px){
+  .modes button{font-size:13px;padding:8px}
+  .plan-table td,.plan-table th,.plan-table td:last-child{font-size:12px;padding:9px 2px}
   .row{font-size:12px;height:51px}
   .row strong{font-size:13px}
   .map,.columns{grid-template-columns:1fr 22% 1fr}
@@ -117,11 +149,15 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
   <nav class="actions"><button id="lang" lang="en">English</button><a href="https://github.com/bobaoxu2001/moon-settle" target="_blank" rel="noreferrer">GitHub ↗</a></nav>
 </div></header>
 <main class="wrap">
-  <section class="intro">
+  <div class="modes" role="group" aria-label="Demo">
+    <button id="guided" data-en="Compare plans" aria-pressed="true">看懂配对</button>
+    <button id="practice" data-en="Which receipt first?" aria-pressed="false">先查哪张回单？</button>
+  </div>
+  <section class="intro" id="guided-intro">
     <h1 data-en="Three identical payments. Which matches are certain?">三笔同额入账，哪些配对能确定？</h1>
     <p data-en="A one-minute trial with synthetic data. Match four payouts to four bank credits, then check two receipts.">用一分钟试试。把四笔结算与四笔入账配对，再用两张模拟回单核实。全程只用合成数据。</p>
   </section>
-  <div class="layout">
+  <div class="layout" id="walkthrough">
     <section class="panel">
       <div class="summary"><h2><span data-en="Matching plan">配对方案</span><span id="count" aria-live="polite"></span></h2><span id="totals" aria-live="polite"></span></div>
       <div class="views" id="views" role="group" aria-label="Plans"></div>
@@ -150,12 +186,45 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
       <div class="actions"><button id="back" data-en="Back">上一步</button><button id="next"></button></div>
     </section>
   </div>
+  <section id="exercise" hidden>
+    <div class="intro">
+      <h1 data-en="One receipt to check. Which pair would you pick?">只能先查一张回单，你会选哪一对？</h1>
+      <p data-en="Three equal payments, four possible plans. A synthetic receipt already rules out B01 → C01. Try either outcome for the next check.">三笔同额款项，已有一张模拟回单排除 B01 → C01，剩下四种配法。任选一对，试试两种核查结果。</p>
+    </div>
+    <div class="layout">
+      <section class="panel">
+        <div class="summary"><h2 data-en="Surviving plans">仍可行的配法</h2><span id="remaining" role="status"></span></div>
+        <table class="plan-table">
+          <caption id="pair-caption"></caption>
+          <thead id="plan-head"></thead><tbody id="plan-body"></tbody>
+        </table>
+        <small data-en="Each row is a complete plan. B04 is the only different amount and always matches C04.">每行是一种完整配法，每列是一笔结算。B04 金额与另外三笔不同，始终对应 C04。</small>
+        <ol id="checks"></ol>
+      </section>
+      <section class="panel guide">
+        <div class="step" id="review-step"></div>
+        <h2 id="question"></h2>
+        <select id="pair-select" aria-labelledby="question"></select>
+        <div id="rank" aria-live="polite"></div>
+        <div id="fork">
+          <small data-en="Simulate what the next receipt says">模拟下一张回单的核查结果</small>
+          <div class="branch" aria-hidden="true"><span></span><span></span></div>
+          <div id="outcomes"><button id="yes"></button><button id="no"></button></div>
+        </div>
+        <div id="review-tools">
+          <button id="undo-check" data-en="Undo check">撤销上一步</button>
+          <button id="reset-check" data-en="Start over">从头再试</button>
+        </div>
+        <small data-en="Counts describe possible plans, not odds. In practice, only record facts supported by a receipt.">次数表示可行方案数，不能当成概率。实际核对时，只能按真实凭证记录结论。</small>
+      </section>
+    </div>
+  </section>
   <noscript>请启用 JavaScript 运行 MoonBit 示例。Enable JavaScript to run this demo.</noscript>
   <section class="feed" id="feedback">
-    <div><h2 data-en="When did B03 make sense? Where did you get stuck?">哪一步让你看懂了 B03，或让你卡住了？</h2>
+    <div><h2 id="feedback-title" data-en="When did B03 make sense? Where did you get stuck?">哪一步让你看懂了 B03，或让你卡住了？</h2>
     <p data-en="One sentence is enough. Replies are public and require a GitHub account. Only discuss the synthetic example. No ledger data is attached.">一句话就够了。留言需登录 GitHub，内容公开。请只描述合成示例，链接不附带账本数据。</p>
     <details><summary data-en="No GitHub account? Copy a prompt for the person who shared this demo.">没有 GitHub 账号？复制提纲回复分享者</summary>
-      <p data-en="MoonSettle 0.5.0 · I tried ___ . I expected ___ . What happened was ___ . My suggestion is ___ . Please omit private data.">MoonSettle 0.5.0 · 我尝试了___。原以为___，实际看到___。最希望改的是___。请勿附带隐私数据。</p>
+      <p data-en="MoonSettle 0.6.0 · I tried ___ . I expected ___ . What happened was ___ . My suggestion is ___ . Please omit private data.">MoonSettle 0.6.0 · 我尝试了___。原以为___，实际看到___。最希望改的是___。请勿附带隐私数据。</p>
     </details></div>
     <div class="actions">
       <a id="community-feedback" href="https://github.com/moonbitlang/core/discussions/5375" target="_blank" rel="noreferrer" data-en="Reply in the MoonBit discussion ↗">到 MoonBit 社区原帖留言 ↗</a>
@@ -184,7 +253,11 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
   const choices=[2,3,2,1];
   const defaults=[0,2,0,0];
   let en=false, step=0, view=0, selected=defaults.slice();
+  const T = (zh,english) => en ? english : zh;
+  /*__REVIEW_EXERCISE__*/
   function restore(){
+    practicing = restoreReview(location.hash);
+    if (practicing) return;
     const match=/^#(en|zh)(?:\/([1-4])\/([1-3]))?(\/counts)?$/.exec(location.hash);
     en=match?.[1]==='en';
     step=Number(match?.[2]||1)-1;
@@ -196,11 +269,10 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
   }
   function remember(){
     selected[step]=view;
-    const hash=(en?'#en':'#zh')+(step||view?'/'+(step+1)+'/'+(view+1):'')+($('support').open?'/counts':'');
+    const hash=(en?'#en':'#zh')+(practicing?reviewPath():(step||view?'/'+(step+1)+'/'+(view+1):'')+($('support').open?'/counts':''));
     if(location.hash===hash || (!location.hash && hash==='#zh')) return;
     try {history.replaceState(null,'',hash)} catch {location.hash=hash}
   }
-  const T = (zh,english) => en ? english : zh;
   const copy = [
     ['两张图都对，就够了吗？','Do two matching diagrams prove a match?',
      '先切换方案 1 和 2。两张图里 B03 都对应 C03，可三笔 5,000 分共有六种排法。只有 B04 的 8,100 分能确定归属。',
@@ -258,6 +330,12 @@ footer{font-size:12px;margin-bottom:20px;display:flex;justify-content:space-betw
     nodes.forEach(([node,zh])=>node.textContent=T(zh,node.dataset.en));
     $('lang').textContent=T('English','中文');
     $('lang').lang=T('en','zh-CN');
+    document.querySelector('.modes').setAttribute('aria-label',T('试用模式','Demo mode'));
+    $('guided').setAttribute('aria-pressed',String(!practicing));
+    $('practice').setAttribute('aria-pressed',String(practicing));
+    $('guided-intro').hidden=$('walkthrough').hidden=practicing;
+    $('exercise').hidden=!practicing;
+    if(practicing) {renderReview();return}
     $('views').setAttribute('aria-label',T('配对方案','Plans'));
     $('meter').setAttribute('aria-label',T('试用进度','Progress'));
     const [zh,enTitle,body,enBody,cta,enCta]=copy[step];

@@ -9,14 +9,17 @@ const bridge = (() => {
 })();
 
 const help = `Local settlement review — Node.js 22+
-  node moon-settle.cjs [--summary | --summary-json | --evidence | --focus-row N] [INPUT.json | -]
-  node moon-settle.cjs [--summary | --summary-json | --evidence | --focus-row N] --csv BATCHES CREDITS
+  node moon-settle.cjs [OUTPUT] [INPUT.json | -]
+  node moon-settle.cjs [OUTPUT] --csv BATCHES CREDITS
                        [--window 3] [--max-parts 3] [--budget 50000]
+  OUTPUT: --summary | --summary-json | --evidence | --focus-row N | --review-pairs
 
 Read a request or a saved {input,output} bundle. Recompute from input only.
 Use - for stdin once. CSV options apply only to the two-table mode.
 UTF-8 only. Max 2 MiB of JSON or 1 MiB per CSV. Local regular files only.
 Use --focus-row N to challenge a variable group by input batch number (1-based).
+--review-pairs ranks receipt checks. Includes IDs and exact branch counts.
+Requires max_parts=1 and at most 16 rows per side for the whole request.
 Default output includes IDs and totals. --summary prints status counts only.
 --summary-json prints only a decision and four status counts as JSON.
 CSV limits: window 0..365, max-parts 1..6, budget 1..200000.
@@ -41,7 +44,7 @@ function policyRange(field) {
 function options(args) {
   const config = {
     'focus-row': {type:'string'}, csv: {type:'boolean'}, summary: {type:'boolean'},
-    'summary-json': {type:'boolean'}, evidence: {type:'boolean'},
+    'summary-json': {type:'boolean'}, evidence: {type:'boolean'}, 'review-pairs': {type:'boolean'},
     window: {type:'string'}, 'max-parts': {type:'string'}, budget: {type:'string'},
   };
   let parsed;
@@ -54,7 +57,7 @@ function options(args) {
   const names = tokens.filter(t => t.kind === 'option').map(t => t.name);
   function usage(reason) { throw new InputError('usage', undefined, undefined, {reason}); }
   if (new Set(names).size !== names.length) usage('duplicate_option');
-  if (['summary','summary-json','focus-row','evidence'].filter(k=>flags[k] !== undefined).length > 1) usage('output_mode');
+  if (['summary','summary-json','focus-row','evidence','review-pairs'].filter(k=>flags[k] !== undefined).length > 1) usage('output_mode');
   if (paths.filter(p => p === '-').length > 1) usage('stdin_count');
   if (flags.csv ? paths.length !== 2 : paths.length > 1) usage('file_count');
   if (flags['focus-row'] !== undefined && !/^[1-9][0-9]{0,2}$/.test(flags['focus-row'])) usage('row_number');
@@ -233,6 +236,19 @@ async function main(args) {
     ? bridge.readCsv(text.batches,text.credits,...policy)
     : bridge.readRequest(text);
   const input = checkRequest(raw, flags.csv, text);
+  if (flags['review-pairs']) {
+    const review = JSON.parse(bridge.reviewPairs(raw));
+    if (review.code === 'count_scope') {
+      throw new InputError('invalid_request', flags.csv ? 'csv' : 'json', undefined,
+        {reason:'count_scope',max_parts:1,max_rows_per_side:16});
+    }
+    // Never emit raw bridge errors or convert an unknown response into a decision.
+    if (review.error || !/^(0|[1-9][0-9]*)$/.test(review.counts?.total) ||
+        !Array.isArray(review.choices)) throw new Error();
+    process.exitCode = review.counts.total === '1' ? 0 : 1;
+    process.stdout.write(JSON.stringify(review) + '\n');
+    return;
+  }
   // Refer to a batch by position so its ID stays out of command history.
   const row = flags['focus-row'];
   if (row && Number(row) > input.batches.length) {

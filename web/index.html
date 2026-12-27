@@ -99,6 +99,14 @@
     .counts td {color:var(--muted)}
     .counts td.some {background:var(--cream);color:var(--amber)}
     .counts td.all {background:var(--light);color:var(--green);font-weight:700}
+    .next-check {margin:12px 0; padding:12px; border:1px solid #c2e4dc; background:#f4faf8; border-radius:9px}
+    .next-check h4 {margin:0; font-size:15px}
+    .next-check select {margin:8px 0; min-width:0; text-overflow:ellipsis}
+    .next-check .relation {font-weight:650}
+    .next-check dl {grid-template-columns:repeat(2,minmax(0,1fr)); margin:7px 0}
+    .next-check dl > div {background:white; border:1px solid var(--edge); border-radius:7px; padding:6px 9px}
+    .next-check dd {font-size:16px}
+    .next-check button {margin-top:9px; font-size:13px; padding:8px 12px}
     .report h3 {min-width:0; font:620 15px var(--mono); unicode-bidi:isolate}
     .badge {background:#ddf6ec; color:#04654f; padding:3px 10px; font-size:13px; font-weight:680; border-radius:16px}
     .ambiguous,.limit {background:var(--cream); color:var(--amber)}
@@ -336,6 +344,12 @@
         ({id, account: "ST01", currency: "CNY", day, gross, refund, fee});
       const credit = (id, day, amount) =>
         ({id, account: "ST01", currency: "CNY", day, amount});
+      const repeatedAmounts = ["5000","5000","5000","8100"];
+      const receiptExample = {
+        batches: repeatedAmounts.map((amount,i) => batch("B0" + (i+1),1,amount)),
+        credits: repeatedAmounts.map((amount,i) => credit("C0" + (i+1),1,amount)),
+        max_parts: 1
+      };
       const examples = [
         {
           name: "合并到账", title: "两批结算，一笔入账",
@@ -382,9 +396,13 @@
         {
           name: "部分确定", title: "两份方案相同的地方，一定可靠吗？",
           prompt: "三笔 5,000 分的入账有六种排法，只有 8,100 分的归属固定。试着模拟回单确认 B01 对应 C01，再看哪些组仍可变。",
-          batches: ["5000","5000","5000","8100"].map((amount,i) => batch("B0" + (i+1),1,amount)),
-          credits: ["5000","5000","5000","8100"].map((amount,i) => credit("C0" + (i+1),1,amount)),
-          max_parts: 1
+          ...receiptExample
+        },
+        {
+          name: "回单优先级", title: "只能再查一张回单，先查哪一对？",
+          prompt: "一张模拟回单已排除 B01 → C01。对比 B01 → C02 和 B02 → C02，哪一对在确认和排除两种情况下都能让方案数减半？",
+          ...receiptExample,
+          links: [{batch:"B01",credit:"C01",required:false}]
         }
       ];
       const settings = ["window", "max_parts", "budget"];
@@ -515,6 +533,11 @@
       }
       el("proof-undo").onclick = () => { if (history.length) replaceRules(history.pop(),true); };
       el("proof-result").onclick = () => el("result").scrollIntoView();
+      function openProof() {
+        el("proof").open = true;
+        pickBatch.focus({preventScroll:true});
+        pickBatch.scrollIntoView({block:"center"});
+      }
       function clearReport() {
         evidence = null;
         el("proof-result").hidden = true;
@@ -855,13 +878,59 @@
         if (counts.unknown) section.append(make("p","步数不足，未证实的组仍需复核。可提高搜索步数上限再试。","note"));
         return section;
       }
-      function countsView(source, input, links) {
-        // Count in the same account/currency scope as this report. The main
-        // solver's budget, classifications and saved evidence remain untouched.
-        const batches = [...source.batches.values()], credits = [...source.credits.values()];
-        const result = JSON.parse(pairCounts(JSON.stringify({...input,batches,credits,links})));
-        const {total,by_pair} = result;
-        if (!total || total === "0") throw new Error("完整方案与一对一计数不一致，请复核。");
+      function nextCheck(input, total, choices) {
+        const panel = make("section",undefined,"next-check");
+        const head = make("div",undefined,"heading");
+        head.append(make("h4","下一张回单查哪一对？"), make("small","本组共 " + format(total) + " 种配法"));
+        const select = make("select");
+        select.setAttribute("aria-label","选择要查的配对，按核对后最多剩余的方案数升序排列");
+        // MoonBit has already ranked these pairs. Equal worst cases are ties.
+        const worst = c => BigInt(c.confirmed) > BigInt(c.excluded) ? c.confirmed : c.excluded;
+        const best = worst(choices[0]);
+        choices.forEach((c,i) => {
+          const option = make("option",(i+1) + " · " + c.batch + " → " + c.credit +
+            " · 最多剩 " + format(worst(c)) + " 种");
+          option.value = String(i);
+          select.append(option);
+        });
+        const preview = make("div");
+        preview.setAttribute("role","status");
+        preview.setAttribute("aria-atomic","true");
+        function update() {
+          const c = choices[select.selectedIndex];
+          const question = make("p");
+          question.append(relation([c.batch],[c.credit]), " 是否关联？");
+          const branches = make("dl");
+          for (const [label,count] of [["若确认",c.confirmed],["若排除",c.excluded]]) {
+            const cell = make("div");
+            cell.append(make("dt",label),make("dd","剩 " + format(count) + " 种"));
+            branches.append(cell);
+          }
+          const reason = worst(c) === best
+            ? "先查这一对，最多剩 " + format(best) + " 种配法。只查一对时，其他选择也无法保证剩得更少。"
+            : "查这一对最多剩 " + format(worst(c)) + " 种。换查列表首项，最多剩 " + format(best) + " 种。";
+          preview.replaceChildren(question,branches,make("p",reason,"note"));
+        }
+        select.onchange = update;
+        update();
+        const use = make("button","带入凭证复核 ↑","primary");
+        use.type = "button";
+        use.setAttribute("aria-controls","proof");
+        use.onclick = () => {
+          // Never apply a stale suggestion after editing, switching or importing.
+          if (evidence?.input !== input) return;
+          const c = choices[select.selectedIndex];
+          pickBatch.value = c.batch;
+          refreshCredits();
+          pickCredit.value = c.credit;
+          updateLinkButtons();
+          openProof();
+        };
+        panel.append(head,select,preview,use,make("p",
+          "只预选记录，不添加规则。次数不代表概率。请核对原始回单，依据不足时保留现状。","note"));
+        return panel;
+      }
+      function countsView(batches, credits, {total,by_pair}) {
         const panel = make("details", undefined, "counts");
         panel.append(make("summary","全部 " + format(total) + " 种一对一配法 · 查看逐笔次数"));
         const scroll = make("div", undefined, "scroll");
@@ -919,18 +988,24 @@
         if (facts.length) card.append(make("p","本组结论以录入的 " + facts.length + " 条规则成立为前提。","conditional"));
         card.append(totals, diagnose(report,diagnosis,source,input.window));
         const fixed = report.status === "ambiguous" ? {batches:new Set(),credits:new Set()} : null;
-        if (fixed) card.append(stabilityView(report,review,fixed,input));
+        let matrix, suggested = false;
         if (input.max_parts === 1 && source.batches.size <= 16 &&
             source.credits.size <= 16 && report.plans.length) {
-          card.append(countsView(source,input,facts));
+          // Both the preview and the matrix use the same partition and the same count.
+          const batches = [...source.batches.values()], credits = [...source.credits.values()];
+          const {counts,choices} = JSON.parse(reviewPairs(JSON.stringify({...input,batches,credits,links:facts})));
+          if (!counts?.total || counts.total === "0") throw new Error("完整方案与一对一计数不一致，请复核。");
+          if (choices.length) {
+            card.append(nextCheck(input,counts.total,choices));
+            suggested = true;
+          }
+          matrix = countsView(batches,credits,counts);
         }
-        if (facts.length || report.status === "ambiguous") {
+        if (fixed) card.append(stabilityView(report,review,fixed,input));
+        if (matrix) card.append(matrix);
+        if (!suggested && (facts.length || report.status === "ambiguous")) {
           const jump = make("button",facts.length ? "复查凭证规则 ↑" : "按凭证确认或排除关联 ↑","jump");
-          jump.onclick = () => {
-            el("proof").open = true;
-            pickBatch.focus({preventScroll:true});
-            el("proof").scrollIntoView({block:"center"});
-          };
+          jump.onclick = openProof;
           card.append(jump);
         }
         report.plans.forEach((groups, i) => card.append(planView(groups,i,source,review,fixed)));

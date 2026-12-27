@@ -7,7 +7,7 @@
 With [MoonBit](https://www.moonbitlang.com/download), Git and Node.js installed, run these commands in a POSIX shell. They use only the two synthetic examples in the tagged source.
 
 ```sh
-git clone --depth 1 --branch v0.5.0 https://github.com/bobaoxu2001/moon-settle.git
+git clone --depth 1 --branch v0.6.0 https://github.com/bobaoxu2001/moon-settle.git
 cd moon-settle
 moon run cmd/demo --target js -- "$(cat examples/partial.json)"
 moon run cmd/demo --target js -- "$(cat examples/reviewed.json)"
@@ -19,11 +19,11 @@ Compare `reports[0]` in the two JSON outputs. Both have zero `delta`. The first 
 
 [Tell us where you got stuck · 在社区原帖留言](https://github.com/moonbitlang/core/discussions/5375). Include the example, target and MoonBit version if useful. Keep private data out of public replies.
 
-要[导入两张 CSV 表](#csv)、[重新打开存档](#replay)、[验算多账户账本](#partitions)或[查看指定批次的另一种配法](#focus)，选下面对应的一段即可。每段都是独立的 `main.mbt`，使用合成数据，不读取文件或访问网络。
+要[导入两张 CSV 表](#csv)、[重新打开存档](#replay)、[验算多账户账本](#partitions)、[查看指定批次的另一种配法](#focus)或[选择下一张回单](#review)，选下面对应的一段即可。每段都是独立的 `main.mbt`，使用合成数据，不读取文件或访问网络。
 
 ## 准备一个调用包
 
-在已依赖 MoonSettle 的模块中创建 `cmd/check`。使用源码时，可以直接在本仓库的同名目录试跑，模块名和导入路径相同。把以下内容写入 `cmd/check/moon.pkg`，第二例删去 CSV 导入行，第三、四例只需保留第一行核心库导入。
+在已依赖 MoonSettle 的模块中创建 `cmd/check`。使用源码时，可以直接在本仓库的同名目录试跑，模块名和导入路径相同。把以下内容写入 `cmd/check/moon.pkg`，第二例删去 CSV 导入行，第三至五例只需保留第一行核心库导入。
 
 ```text
 import {
@@ -164,6 +164,46 @@ fn main {
 ```
 
 预期输出 `true`。一般应先检查第一份方案对应的 `stability[i]`。对 `variable` 组可以指定组内任一批次。即使一条边已确认，组内其他成员仍可能变化。对 `forced` 组无法构造反例。看到 `unknown` 时保留待复核状态，记录 `steps` 和 `audit_steps`，再决定是否提高预算。若主搜索返回 `Limit`，没有方案可供索引。
+
+<a id="review"></a>
+
+## 5. 四种方案下，先查哪张回单？
+
+本例使用 v0.6.0 的 `review_pairs`。在 `cmd/check/moon.pkg` 中只导入核心库 `@settle`。三笔等额结算中，模拟回单已排除 B01 → C01，剩下四种完整方案。下面从排序后的候选中选两项比较。
+
+```mbt
+fn main {
+  let bs : Array[@settle.Batch] = ["B01", "B02", "B03"].map(id => {
+    id, account: "shop", currency: "CNY", day: 1, gross: 5000L, refund: 0L, fee: 0L,
+  })
+  let cs : Array[@settle.Credit] = ["C01", "C02", "C03"].map(id => {
+    id, account: "shop", currency: "CNY", day: 1, amount: 5000L,
+  })
+  let p : @settle.Policy = { window: 0, max_parts: 1, budget: 5000 }
+  let links : Array[@settle.Link] = [{ batch: "B01", credit: "C01", required: false }]
+  match @settle.review_pairs(bs, cs, p, links~) {
+    Err(msg) => println(msg)
+    Ok(review) => {
+      for c in review.choices {
+        if c.credit == "C02" && (c.batch == "B01" || c.batch == "B02") {
+          println("\{c.batch}/\{c.credit} \{c.confirmed}/\{c.excluded}")
+        }
+      }
+    }
+  }
+}
+```
+
+输出中，斜线两侧分别是回单确认、排除该配对后剩下的方案数。
+
+```text
+B01/C02 2/2
+B02/C02 1/3
+```
+
+先查 B01 → C02，任一答案都只剩两种方案。先查 B02 → C02，最坏还剩三种。排序只优化下一步，配对仍需回单证实。只适用于 `max_parts = 1` 且每侧最多 16 条的请求。
+
+Each row shows the remaining plan counts if a receipt confirms or rules out the pair. The ranking minimizes the worst case for one check. Only record an answer supported by independent evidence.
 
 ## 错误分流
 

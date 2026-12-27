@@ -12,7 +12,7 @@ execFileSync('moon', ['build', 'bridge', '--target', 'js', '--release'],
 const engine = read('_build/js/release/build/bridge/bridge.js');
 assert.ok(!/\brequire\s*\(|\bimport\s*\(|\bfetch\s*\(/.test(engine),
   'The generated bridge must be self-contained');
-for (const name of ['readRequest', 'readCsv', 'settle', 'illustrate']) {
+for (const name of ['readRequest', 'readCsv', 'settle', 'illustrate', 'reviewPairs']) {
   assert.ok(engine.includes('exports.' + name + ' ='), 'Missing bridge export ' + name);
 }
 const template = read('cli/main.cjs.in');

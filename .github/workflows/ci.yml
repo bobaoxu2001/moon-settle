@@ -32,6 +32,8 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: node web/build.mjs
+      - name: Independently enumerate single checks and complete review paths
+        run: python3 bench/reference/check_review.py
       - name: Test the single-file CLI outside the checkout
         run: node cli/build.mjs && node cli/test.mjs
       - name: Replay synthetic user and developer tasks locally
@@ -39,6 +41,8 @@ jobs:
           npm ci --prefix bench/sim --ignore-scripts --no-audit --no-fund
           node bench/sim/run.mjs
           node bench/sim/trial-test.mjs
+          node bench/sim/review-trial-test.mjs
+          node bench/sim/review-lab-test.mjs
           node bench/sim/triage-test.mjs
       - name: Exercise 1,000 rule-based local sessions
         run: |
@@ -63,6 +67,10 @@ jobs:
           node cli/build.mjs
           node dist/moon-settle.cjs --summary examples/reviewed.json | grep -F 'UNIQUE unique=1'
           moon run cmd/readme | grep -Fx 'true'
+          awk '/^<a id="review">/{example=1} example && /^```mbt/{body=1; next} body && /^```/{exit} body{print}' docs/integration.md > cmd/readme/main.mbt
+          printf 'B01/C02 2/2\nB02/C02 1/3\n' > expected.txt
+          moon run cmd/readme > actual.txt
+          diff -u expected.txt actual.txt
       - name: Compare with a second solver on 200 seeded ledgers
         run: |
           python3 -m venv "$RUNNER_TEMP/oracle"

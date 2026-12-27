@@ -44,6 +44,18 @@ Run `node dist/moon-settle.cjs --summary examples/reviewed.json` to check
 the same ledger with two synthetic facts. Those conditions force one plan.
 An agent should never add rules just to obtain a successful exit status.
 
+<a id="review-pairs"></a>
+
+## Rank the next receipt check
+
+```sh
+node dist/moon-settle.cjs --review-pairs examples/review-choice.json
+```
+
+Expect exit 1 and four possible plans. Under `choices`, the first pair B01 → C02 leaves two plans whether confirmed or excluded. B02 → C02 leaves one or three. The counts are decimal strings. `counts.by_pair` follows input row order. `choices` includes IDs, so keep its output local. The command never records facts or picks a matching plan.
+
+Supply the full request with `max_parts=1` and up to 16 rows per side. CSV mode needs an explicit `--max-parts 1`. Use this option only if the actual task is one-to-one. Unsupported requests return exit 2 with `reason` set to `count_scope`. Exact counting has its own size bound. Exit 0 means exactly one full assignment. Exit 1 means zero or multiple assignments. An empty list of questions can mean either zero or one, so inspect `counts.total`.
+
 ## Results and privacy
 
 | Exit | Meaning | Action |

@@ -7,11 +7,20 @@
 
 A MoonBit library for net payouts and bank credits without shared IDs. It checks uniqueness under explicit time and group-size constraints. Money stays in integer minor units. The core and CSV adapter use only MoonBit core. All included ledgers are synthetic.
 
-**想帮忙试用？** 切换两份方案，看看 B03 的归属能否确定。哪一步让你改变了判断，或者想放弃？欢迎[直接在 MoonBit 社区回一句](https://github.com/moonbitlang/core/discussions/5375)，也可用下方问题单报告复现步骤。留言在 GitHub 公开，请只描述合成示例。试用页无上传入口，不收集操作记录。
+## 先查哪张回单？
 
-Where did you get stuck? [Reply in the MoonBit discussion](https://github.com/moonbitlang/core/discussions/5375) or [run the two developer checks](docs/integration.md#quick-check). Please share only synthetic data.
+[**试一次回单核查**](https://bobaoxu2001.github.io/moon-settle/#zh/review) · [**Try in English**](https://bobaoxu2001.github.io/moon-settle/#en/review) · [合成账本](examples/review-choice.json) · [MoonBit 接入示例](docs/integration.md#review)
 
-[试用反馈 · Trial feedback](https://github.com/bobaoxu2001/moon-settle/issues/new?template=trial.yml) · [接入反馈 · Developer feedback](https://github.com/bobaoxu2001/moon-settle/issues/new?template=integration.yml) · [1,000 项模拟试用对照](https://github.com/bobaoxu2001/moon-settle/tree/v0.5.0/bench/sim/agents) · [100 项模拟回归测试 · Synthetic QA](https://github.com/bobaoxu2001/moon-settle/blob/v0.4.0/bench/sim/README.md)
+一家店有三笔同日同额的结算，另有一笔金额不同的结算。第一张回单已排除 B01 → C01，账本还有四种配法。如果下一次只能核实一个配对，可以先比较两种结果。
+
+| 核查对象 | 确认后剩余 | 排除后剩余 | 最坏情况 |
+| --- | ---: | ---: | ---: |
+| B01 → C02 | 2 | 2 | **2** |
+| B02 → C02 | 1 | 3 | **3** |
+
+选择「对比」后试试排除，再撤销。两次核查的差别可以直接在表格里看到。离线工作台里选择 **回单优先级**，可把建议带入凭证复核区。只有拿到原始回单后才能确认或排除。
+
+该功能限于一对一核对，每侧最多 16 笔。排序只优化下一次核查。[独立枚举与反例](https://github.com/bobaoxu2001/moon-settle/blob/v0.6.0/bench/reference/REVIEW.md)记录了 2,997 条合成路径。相对按编号顺序，合计核查次数少了 9.81%，也有 623 条路径更长。实验假设每次都能得到可靠答案且成本相同，不能据此估计实际节省工时。
 
 ## 两份方案都同意，能直接入账吗？
 
@@ -116,6 +125,10 @@ The JSON status is lowercase. Each report includes `expected`, `received`, `delt
 
 Use `pair_counts(batches, credits, policy, links~)` or `pair_counts_json(raw)` on at most 16 rows **per side** with `max_parts = 1`. The result contains `total` and `by_pair[i][j]` in input order. A positive cell equal to the total is fixed. A zero total means no complete matching. The typed API counts the entire request. The offline lab computes counts separately by account and currency when it has a feasible plan. The [algorithm](docs/algorithm.md) uses its own fixed size bound, independent of search fuel.
 
+## Receipt priority
+
+`review_pairs(batches, credits, policy, links~)` and `review_pairs_json(raw)` return the existing `counts` matrix plus `choices` sorted by how many plans could remain after one receipt check. Each choice contains `batch`, `credit`, `confirmed` and `excluded`. Counts use decimal strings in JSON. When the list is empty, `counts.total` distinguishes zero plans from one. The same size and policy limits as `pair_counts` apply. See the [typed example](docs/integration.md#review) and [CLI](cli/README.md#review-pairs).
+
 ## Review API
 
 Supply optional `links` to `reconcile` and `verify_plan`. Use the same links when checking the returned plans. Each JSON link has exactly three fields, for example `{"batch":"B01","credit":"C01","required":true}`. True requires that edge and false forbids it. Up to 256 distinct pairs may reference existing IDs within the same account and currency. Invalid references fail validation. A valid set of facts can still result in `impossible`. The `evidence` diagnosis means the rules and data cannot be satisfied together. It does not identify a false receipt.
@@ -138,7 +151,7 @@ Use `@settle.reconcile_json(raw, focus="B03")` or pass `focus` to the typed solv
 - IDs are unique across their entire side. IDs and accounts use 1–128 UTF-16 units. Avoid hidden controls and surrounding whitespace. Keys compare literally. Use three uppercase ASCII letters for currency. The caller sets the scale.
 - Days are integers from 0 to 1,000,000. Every credit must arrive on or after each linked batch and within `window` (0–365 days inclusive). `max_parts` ranges from 1 to 6. `budget` allows 1–200,000 search steps per account and currency. The main search has priority. Group challenges spend the remainder with `steps + audit_steps <= budget`. Steps do not measure wall time. General exact cover can take exponential time.
 
-### Error handling in v0.5.0
+### Error handling
 
 Branch on the top-level `code` for rejected input. The JSON boundary distinguishes `too_large`, `invalid_json`, `invalid_shape`, `invalid_policy`, `invalid_rows`, `invalid_links`, `invalid_focus` and `count_scope`. The CSV adapter uses `invalid_csv`, `invalid_policy` and `too_large`. Detailed error text may contain input IDs. Keep it out of shared logs. The [CLI](cli/README.md) has a separate redacted error format and a counts-only `--summary-json` mode.
 
@@ -156,6 +169,8 @@ In the archived v0.2.0 comparison, the 256-row equal-amount case fell from 57,53
 
 ```sh
 moon test --target all
+node web/build.mjs
+python3 bench/reference/check_review.py
 node cli/build.mjs && node cli/test.mjs
 python3 bench/reference/check_stability.py --exhaustive
 node bench/compare.mjs --check
@@ -163,6 +178,14 @@ node bench/compare.mjs
 ```
 
 Run the benchmark from a Git checkout with the v0.1.0 tag. [Method and fixtures](https://github.com/bobaoxu2001/moon-settle/tree/v0.3.0/bench) include setup instructions for the optional Python reference. CI builds and tests Wasm, Wasm GC, JS and native, then checks the packaged README example and runs the independent solver. Local verification used moon 0.1.20261218 and moonc 1.0.0-rc3.
+
+## 试用反馈 · Feedback
+
+**想帮忙试用？** 切换两份方案，看看 B03 的归属能否确定。哪一步让你改变了判断，或者想放弃？欢迎[直接在 MoonBit 社区回一句](https://github.com/moonbitlang/core/discussions/5375)，也可用下方问题单报告复现步骤。留言在 GitHub 公开，请只描述合成示例。试用页无上传入口，不收集操作记录。
+
+Where did you get stuck? [Reply in the MoonBit discussion](https://github.com/moonbitlang/core/discussions/5375) or [run the two developer checks](docs/integration.md#quick-check). Please share only synthetic data.
+
+[试用反馈 · Trial feedback](https://github.com/bobaoxu2001/moon-settle/issues/new?template=trial.yml) · [接入反馈 · Developer feedback](https://github.com/bobaoxu2001/moon-settle/issues/new?template=integration.yml) · [1,000 项模拟试用对照](https://github.com/bobaoxu2001/moon-settle/tree/v0.5.0/bench/sim/agents) · [100 项模拟回归测试 · Synthetic QA](https://github.com/bobaoxu2001/moon-settle/blob/v0.4.0/bench/sim/README.md)
 
 ## Credits and license
 

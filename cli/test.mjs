@@ -68,6 +68,23 @@ try {
   const partial = JSON.parse(run(['--evidence'], fixture('partial.json'), 1));
   assert.deepEqual(partial.output.reports[0].stability, ['variable','variable','variable','forced']);
   const reviewed = JSON.parse(fixture('reviewed.json'));
+  const review = ['--review-pairs'];
+  const decision = JSON.parse(run(review, fixture('review-choice.json'), 1));
+  assert.equal(decision.counts.total, '4');
+  assert.deepEqual(decision.choices[0], {batch:'B01',credit:'C02',confirmed:'2',excluded:'2'});
+  assert.deepEqual(decision.choices.find(q=>q.batch==='B02' && q.credit==='C02'),
+    {batch:'B02',credit:'C02',confirmed:'1',excluded:'3'});
+  const certain = JSON.parse(run(review,JSON.stringify({input:reviewed,output:decision}),0));
+  assert.equal(certain.counts.total,'1');
+  assert.deepEqual(certain.choices,[]);
+  const impossible = JSON.parse(run([...csv,'--max-parts','1',...review],'',1));
+  assert.equal(impossible.counts.total,'0');
+  assert.deepEqual(impossible.choices,[]);
+  assert.equal(invalid(review, json, 'invalid_request').reason,'count_scope');
+  assert.equal(invalid([...review,...csv], '', 'invalid_request').reason,'count_scope');
+  for (const mode of [['--summary'],['--focus-row','1'],['--summary-json'],['--evidence']]) {
+    assert.equal(invalid([...review,...mode], json, 'usage').reason, 'output_mode');
+  }
   const replayed = JSON.parse(run(['--evidence'], JSON.stringify({...partial,input:reviewed}), 0));
   assert.deepEqual(replayed.input.links, reviewed.links);
   assert.equal(replayed.output.reports[0].status,'unique');
