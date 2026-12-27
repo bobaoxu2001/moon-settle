@@ -3,6 +3,10 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "engines": {"node": ">=22"},
-  "devDependencies": {"jsdom":"26.1.0"}
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "jsdom": "29.1.1"
+  }
 }

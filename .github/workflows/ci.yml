@@ -27,6 +27,10 @@ jobs:
             moon run cmd/demo --target "$target" | grep -F '"status":"unique"'
             moon run cmd/demo --target "$target" -- "$(cat examples/greedy-trap.json)" | grep -F '"status":"unique"'
           done
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - run: node web/build.mjs
       - name: Test the single-file CLI outside the checkout
         run: node cli/build.mjs && node cli/test.mjs
